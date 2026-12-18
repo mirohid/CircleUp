@@ -1,0 +1,44 @@
+# Known Limitations
+
+- Screen spec file was unavailable; 7+ screen names are inferred (see checklist).
+- All data is mock; Supabase SDK not added yet (needs project URL/anon key and package dependency).
+- Sign in with Apple is mocked (no `ASAuthorizationController` yet).
+- Localizable.xcstrings not yet created; strings are localisation-ready (`String(localized:)`/`Text` keys).
+- No UI tests yet; liquid-glass path (iOS 26+) compiled but not visually verified on an iOS 26 runtime separately from the 27.2 simulator.
+- Test target was added by editing the new-format `project.xcproj` by hand; verify it opens cleanly in Xcode.
+- Current location is real (CoreLocation, kilometre accuracy, coordinate rounded to ~1 km, reverse-geocoded to "Area, City"). City search is real (Apple Maps suggestions resolved to city/area level, needs network; results are biased toward the device's region, so short fragments can list nearby-country matches first). The "Popular cities" list is still the 5-city mock, and mock activities only exist around San Francisco, so the feed is empty elsewhere until the backend exists. Place names come from Apple's geocoder and need a network connection; offline the header falls back to "Current location".
+- Discover data is a 14-item mock catalogue; search/filtering/pagination run in the mock, so real server-side behaviour (PostGIS radius, ranking) is unverified.
+- Activity images are gradient placeholders; no remote image loading/caching yet.
+- Saved-search results reuse the results screen; there is no rename/edit of saved searches.
+- "Hide past activities" and "favourite categories" preferences are stored but do not yet influence ranking.
+- Activities: check-in uses a host-shown 4-digit code only (no QR/geofence). Phase/windows use device clock; real backend must be authoritative.
+- Sharing uses the `circleup://` scheme, which only works for people who have the app; universal links need a domain + apple-app-site-association.
+- Host cancel does not yet notify attendees (needs push/notifications module).
+- Join/review/report/feedback are mock-only; atomic capacity handling must be implemented server-side (RPC) in Phase 2.
+- Attendee Profile actions now route to People/Chat; some mock participant ids are not in the People graph, so "View full profile"/"Message" can show not-found for them.
+- Create: image upload is mocked (`MockMediaUploadRepository` returns a placeholder URL); no upload progress/cancel yet. Real implementation = Supabase Storage with per-user policies.
+- Drafts cover activities and Circles only (post drafts are not saved). Drafts are per device, not synced.
+- Place choice is limited to the mock city list; no address autocomplete / venue geocoding. Public coordinates are rounded to ~1 km.
+- Poll creation only builds the post; voting/results belong to the Circles module (CIR-011).
+- Server must re-validate every create/update rule (client validation is advisory) and enforce admin-only announcements.
+- Circles: all data is an in-memory mock seeded per Circle; nothing persists across launches. Circle activities are matched by category, not by a real Circle link.
+- Posting policy is stored and editable but not yet enforced when creating posts. Pinning, editing/deleting own posts and post images are not built.
+- Roles shown to the client are advisory; RLS/RPC must enforce every rule. The current user's id/name ("me"/"You") is hardcoded in the mock.
+- Report/hide flows operate on the mock only; no notification is sent to reporters, moderators or invitees (APNs is server-side, Phase 2).
+- Invitable people are a fixed mock list (no real connections graph until the People module).
+- People: mock graph, in memory only. "Dismiss" on suggested friends is local (no server-side "not interested"). Connection and mutual counts shown for other people are derived from mock data.
+- Blocking is not yet applied inside Circle member lists/feeds or activity participants; the real backend must filter blocked users everywhere (RLS), and chat must refuse blocked pairs.
+- No notification is sent for requests/accepts (server-side push, Phase 2). 
+- Profile visibility settings (private profile, who can request) are not modelled yet.
+- Chats: in-memory mock; realtime is simulated through `events(conversationID:)`. Phase 2 needs Supabase Realtime (with reconnect + resume from last message id), RLS so only members read a conversation, and server-enforced request/block rules. Delivery "read" for others' reads in groups (`readBy`) is not populated by the mock.
+- No typing indicators, reactions, replies, editing, voice/video, link previews, or message forwarding. Images only (no files/video). Failed image retries re-upload (no resumable upload or progress).
+- Push notifications for messages are server-side (APNs from the backend, never the client). Mute settings are stored but nothing consumes them yet. Message text is stored by the server; the app does not claim end-to-end encryption.
+- Chats are not yet linked to activities/Circles (group chat per activity is future work). "Find someone new" opens People discovery; messaging a stranger creates a message request.
+- Profile/Settings/Notifications: all in-memory mocks. Avatar is processed (800px JPEG, EXIF stripped) and passed to a mock upload only. Username availability is only checked at save time (server `.duplicate`).
+- Edit Profile has no unsaved-changes prompt on back navigation. No biometric app lock (Face ID usage string removed until implemented).
+- Notification preferences and mute are stored but no push registration exists; APNs is server-side only (Phase 2). Quiet hours are not enforced by anything yet.
+- Terms/Privacy links are hidden until `CU_TERMS_URL`/`CU_PRIVACY_URL` are configured; a published privacy policy is required before release.
+- Delete account and sign-out-everywhere are mock behaviours; the real backend must revoke sessions and erase data server-side.
+- Shared views: NOT-002/003/004 use one list view by category; PROF-004/005 share one view in two modes; DISC-016 reuses the results view model grouped by day.
+- Responsive layout: verified visually on iPhone SE (3rd gen), iPhone 18 Pro, iPhone Duo (dark, side rail) and SE at the largest accessibility text size for a subset of screens only. Not verified: iPhone 17 / Pro Max for new screens, landscape, all 135 screens at every size, every screen in dark mode. `readableWidth()`, `AdaptiveRow`, `AdaptiveHStack`, `AdaptiveGrid` are applied to Discover, results, requests and profile screens, not yet globally.
+- Not done: Supabase SDK + real repositories/DTOs, `Localizable.xcstrings`, UI tests, a full accessibility audit.
