@@ -19,3 +19,11 @@ Decisions
 - Local per-user data (drafts) is cleared through `SessionManager.onSignedOut`.
 - Adaptive layout: `Core/DesignSystem/AdaptiveLayout.swift` provides `readableWidth()` (700pt cap), `AdaptiveRow`/`AdaptiveHStack` (stack at narrow widths or accessibility text sizes) and `AdaptiveGrid`. System TabView/NavigationStack handle the iPhone Duo side-rail chrome.
 - Appearance override lives in `AppearanceStore` (persisted); Settings/Notifications/Profile follow the same VM → use case → repository chain.
+
+## Shared UI components
+Reusable views and modifiers live in `Core/DesignSystem/Components` (`Surfaces`, `Badges`, `FormControls`, `Containers`, `ReportForm`, `StateViews`). Feature folders keep only views that know about that feature's models (for example `ActivityCardView`, `PostCardView`, `PersonRow`).
+Rules for new screens:
+- Use the text roles (`appScreenTitle`, `appSectionTitle`, `appHeadline`, `appBodySecondary`, `appCaption`, `appFieldLabel`) and surfaces (`appCard`, `appGroupedCard`, `appInputBox`) rather than combining fonts, colours and shapes by hand.
+- Confirmation, result and prompt screens use `StatusScreen`; loading/empty/failed screens use `LoadStateContent`; plain lists use `AppList`.
+- Leave a screen with `router.pop()` or `router.replaceTop(with:)`, never `path.removeLast()`.
+- Build share links with `DeepLink.url`.

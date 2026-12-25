@@ -20,7 +20,7 @@ struct MessageBubble: View {
 
     var body: some View {
         if message.isSystem {
-            Text(message.text).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).frame(maxWidth: .infinity).padding(.vertical, 4)
+            Text(message.text).appCaption().frame(maxWidth: .infinity).padding(.vertical, 4)
         } else {
             HStack {
                 if isMe { Spacer(minLength: 48) }
@@ -36,7 +36,7 @@ struct MessageBubble: View {
 
     @ViewBuilder private var bubble: some View {
         if message.isDeleted {
-            Text("This message was deleted").italic().font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+            Text("This message was deleted").italic().appSubheadSecondary()
                 .padding(.horizontal, 12).padding(.vertical, 8).overlay(RoundedRectangle(cornerRadius: 16).stroke(AppColors.border))
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -79,8 +79,8 @@ struct ConversationView: View {
     var body: some View {
         Group {
             switch viewModel.state {
-            case .idle, .loading: VStack(spacing: AppSpacing.md) { ForEach(0..<5, id: \.self) { _ in SkeletonBlock(height: 44) } }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-            case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }.padding().frame(maxHeight: .infinity, alignment: .top)
+            case .idle, .loading: SkeletonList(count: 5, height: 44)
+            case .failed(let e): LoadFailureView(error: e) { Task { await viewModel.load() } }
             case .empty, .loaded: thread
             }
         }
@@ -105,7 +105,7 @@ struct ConversationView: View {
                     if viewModel.messages.isEmpty { EmptyStateView(icon: "bubble.left.and.bubble.right", title: "Say hello", message: "Send the first message.").padding(.top, 60) }
                     ForEach(Array(viewModel.messages.enumerated()), id: \.element.id) { i, m in
                         if i == 0 || !Calendar.current.isDate(m.sentAt, inSameDayAs: viewModel.messages[i - 1].sentAt) {
-                            Text(m.sentAt, format: .dateTime.weekday(.wide).month().day()).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).padding(.vertical, 6)
+                            Text(m.sentAt, format: .dateTime.weekday(.wide).month().day()).appCaption().padding(.vertical, 6)
                         }
                         MessageBubble(message: m, isMe: m.senderID == viewModel.meID, showSender: viewModel.isGroup,
                                       onOpenImage: { router.push(.mediaViewer(conversationID: viewModel.conversationID, messageID: m.id)) },
@@ -136,7 +136,7 @@ struct ConversationView: View {
         VStack(spacing: 4) {
             if let e = viewModel.error { ErrorBanner(error: e) }
             if let reason = viewModel.detail?.sendRestriction {
-                Label(reason, systemImage: "lock.fill").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).frame(maxWidth: .infinity).padding(AppSpacing.sm)
+                Label(reason, systemImage: "lock.fill").appSubheadSecondary().frame(maxWidth: .infinity).padding(AppSpacing.sm)
                     .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md)).accessibilityIdentifier("chat.restriction")
             } else {
                 if let data = viewModel.pendingImage, let img = UIImage(data: data) {
@@ -146,7 +146,7 @@ struct ConversationView: View {
                 HStack(alignment: .bottom) {
                     PhotosPicker(selection: $photo, matching: .images) { Image(systemName: "photo").font(.title3).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Attach photo")
                     TextField("Message", text: $viewModel.draft, axis: .vertical).lineLimit(1...5).focused($focused).padding(AppSpacing.sm)
-                        .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md)).overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(AppColors.border))
+                        .appInputBox()
                         .accessibilityIdentifier("chat.field")
                     Button { Task { await viewModel.send() } } label: { Image(systemName: "arrow.up.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44) }
                         .disabled(!viewModel.canSend).accessibilityLabel("Send").accessibilityIdentifier("chat.send")

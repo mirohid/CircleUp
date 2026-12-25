@@ -20,7 +20,7 @@ final class SignUpViewModel: FormViewModel {
     func submit() async -> String? {
         showErrors = true
         guard isValid else { return nil }
-        let e = email.lowercased().trimmingCharacters(in: .whitespaces)
+        let e = Validators.normalizedEmail(email)
         return await submit { try await signUp(name: name, email: e, password: password); return e }
     }
 }
@@ -58,15 +58,18 @@ final class ForgotPasswordViewModel: FormViewModel {
     func submit() async -> String? {
         showErrors = true
         guard Validators.email(email) == nil else { return nil }
-        let e = email.lowercased().trimmingCharacters(in: .whitespaces)
+        let e = Validators.normalizedEmail(email)
         return await submit { try await request(email: e); return e }
     }
 }
 
 @MainActor @Observable
 final class OTPViewModel: FormViewModel {
-    var code = "" { didSet { code = String(code.filter(\.isNumber).prefix(6)) } }
-    private(set) var secondsUntilResend = 30
+    static let codeLength = 6
+    static let resendDelay = 30
+    var code = "" { didSet { let clean = CodeField.sanitize(code, length: Self.codeLength); if clean != code { code = clean } } }
+    var canSubmit: Bool { code.count == Self.codeLength && !isSubmitting }
+    private(set) var secondsUntilResend = OTPViewModel.resendDelay
     private(set) var resent = false
     let email: String
     let purpose: OTPPurpose
@@ -90,7 +93,7 @@ final class OTPViewModel: FormViewModel {
 
     func startTimer() {
         timer?.cancel()
-        secondsUntilResend = 30
+        secondsUntilResend = Self.resendDelay
         timer = Task { [weak self] in
             while let self, self.secondsUntilResend > 0 {
                 try? await Task.sleep(for: .seconds(1))

@@ -6,12 +6,11 @@ struct NotificationRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(alignment: .top, spacing: AppSpacing.md) {
-                Image(systemName: notification.category.symbol).font(.body).foregroundStyle(AppColors.primary)
-                    .frame(width: 40, height: 40).background(AppColors.primaryLight, in: Circle()).accessibilityHidden(true)
+                IconTile(systemName: notification.category.symbol, size: 40, circular: true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(notification.title).font(AppTypography.headline.weight(notification.isRead ? .regular : .semibold)).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.leading)
-                    if !notification.body.isEmpty { Text(notification.body).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.leading) }
-                    notification.createdAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    if !notification.body.isEmpty { Text(notification.body).appSubheadSecondary().multilineTextAlignment(.leading) }
+                    notification.createdAt.relativeText.appCaption()
                 }
                 Spacer(minLength: 0)
                 if !notification.isRead { Circle().fill(AppColors.primary).frame(width: 10, height: 10).padding(.top, 6).accessibilityHidden(true) }
@@ -38,9 +37,9 @@ struct NotificationCenterView: View {
                         if i > 0 { Divider() }
                         SectionLink(title: LocalizedStringKey(c.title), icon: c.symbol, badge: viewModel.counts[c] ?? 0) { router.push(.notificationList(c)) }.padding(.horizontal, AppSpacing.md)
                     }
-                }.background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                }.appGroupedCard()
                 if let e = viewModel.error { ErrorBanner(error: e) }
-                Text("Recent").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                Text("Recent").appHeadline()
                 switch viewModel.state {
                 case .idle, .loading: ForEach(0..<4, id: \.self) { _ in SkeletonBlock(height: 64) }
                 case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }
@@ -85,7 +84,7 @@ struct NotificationListView: View {
             Picker("Filter", selection: $viewModel.unreadOnly) { Text("All").tag(false); Text("Unread").tag(true) }
                 .pickerStyle(.segmented).padding(AppSpacing.screenPadding)
             LoadStateContent(state: viewModel.state, emptyIcon: viewModel.category.symbol, emptyTitle: "No \(viewModel.category.title.lowercased()) notifications", emptyMessage: emptyMessage, retry: { Task { await viewModel.load() } }) { _ in
-                List {
+                AppList {
                     if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                     if viewModel.visible.isEmpty { Text("No unread notifications").foregroundStyle(AppColors.textSecondary).listRowBackground(Color.clear) }
                     ForEach(viewModel.visible) { n in
@@ -94,7 +93,7 @@ struct NotificationListView: View {
                             .task { await viewModel.loadMoreIfNeeded(current: n) }
                     }
                     if viewModel.isLoadingMore { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-                }.listStyle(.plain).scrollContentBackground(.hidden)
+                }
             }
         }
         .readableWidth().appScreenBackground()
@@ -147,13 +146,13 @@ struct NotificationPreferencesView: View {
         case .notDetermined:
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 Text("Turn on push notifications").font(AppTypography.headline)
-                Text("Get reminders and replies even when CircleUp is closed.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text("Get reminders and replies even when CircleUp is closed.").appSubheadSecondary()
                 Button("Enable notifications") { Task { await viewModel.requestPermission() } }.buttonStyle(.appPrimary).accessibilityIdentifier("pref.enable")
             }.appCard()
         case .denied, .restricted:
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 Label("Notifications are off in Settings", systemImage: "bell.slash").font(AppTypography.headline)
-                Text("You can still choose what you'd like to hear about. Turn notifications on in iOS Settings to receive them.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text("You can still choose what you'd like to hear about. Turn notifications on in iOS Settings to receive them.").appSubheadSecondary()
                 Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.appSecondary).accessibilityIdentifier("pref.openSettings")
             }.appCard()
         }
@@ -163,7 +162,7 @@ struct NotificationPreferencesView: View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(title).font(AppTypography.subheadline.weight(.semibold)).foregroundStyle(AppColors.textSecondary)
             VStack(alignment: .leading, spacing: AppSpacing.sm) { content() }.padding(AppSpacing.md).frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                .appGroupedCard()
         }
     }
     private func bind<V>(_ kp: WritableKeyPath<NotificationPreferences, V>) -> Binding<V> {

@@ -6,7 +6,7 @@ struct SignUpUseCase: Sendable {
         if let m = Validators.name(name) { throw AppError.validation(m) }
         if let m = Validators.email(email) { throw AppError.validation(m) }
         if let m = Validators.password(password) { throw AppError.validation(m) }
-        try await repository.signUp(name: name.trimmingCharacters(in: .whitespaces), email: email.lowercased().trimmingCharacters(in: .whitespaces), password: password)
+        try await repository.signUp(name: name.trimmingCharacters(in: .whitespaces), email: Validators.normalizedEmail(email), password: password)
     }
 }
 
@@ -15,7 +15,7 @@ struct SignInUseCase: Sendable {
     func callAsFunction(email: String, password: String) async throws -> User {
         if let m = Validators.email(email) { throw AppError.validation(m) }
         if password.isEmpty { throw AppError.validation(String(localized: "Enter your password.")) }
-        return try await repository.signIn(email: email.lowercased().trimmingCharacters(in: .whitespaces), password: password)
+        return try await repository.signIn(email: Validators.normalizedEmail(email), password: password)
     }
 }
 
@@ -41,7 +41,7 @@ struct RequestPasswordResetUseCase: Sendable {
     let repository: AuthRepository
     func callAsFunction(email: String) async throws {
         if let m = Validators.email(email) { throw AppError.validation(m) }
-        try await repository.requestPasswordReset(email: email.lowercased().trimmingCharacters(in: .whitespaces))
+        try await repository.requestPasswordReset(email: Validators.normalizedEmail(email))
     }
 }
 

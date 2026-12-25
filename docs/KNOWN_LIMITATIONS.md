@@ -42,3 +42,9 @@
 - Shared views: NOT-002/003/004 use one list view by category; PROF-004/005 share one view in two modes; DISC-016 reuses the results view model grouped by day.
 - Responsive layout: verified visually on iPhone SE (3rd gen), iPhone 18 Pro, iPhone Duo (dark, side rail) and SE at the largest accessibility text size for a subset of screens only. Not verified: iPhone 17 / Pro Max for new screens, landscape, all 135 screens at every size, every screen in dark mode. `readableWidth()`, `AdaptiveRow`, `AdaptiveHStack`, `AdaptiveGrid` are applied to Discover, results, requests and profile screens, not yet globally.
 - Not done: Supabase SDK + real repositories/DTOs, `Localizable.xcstrings`, UI tests, a full accessibility audit.
+
+## Added 2026-12-25
+- Session expiry is wired at the networking layer only: `APIClient.onAuthFailure` exists and is tested, but no repository uses `APIClient` yet (all are mocks), so nothing calls `SessionManager.sessionDidExpire` in the running app. The Phase 2 client must be created with `onAuthFailure` pointing at it.
+- The OTP "resend" success path is not unit-tested because the 30-second countdown is not injectable.
+- A few one-off surfaces still style themselves inline (pill-shaped search bars, the selected appearance tile, the chat composer).
+- Component layout tests only check that each shared component lays out to a finite, non-zero size. They are not snapshot tests and do not detect visual regressions.

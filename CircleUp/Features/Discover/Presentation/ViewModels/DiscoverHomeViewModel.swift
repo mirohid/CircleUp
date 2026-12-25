@@ -13,6 +13,7 @@ final class DiscoverHomeViewModel {
     private let location: LocationSelection
     private let preferences: AppPreferences
     private var loadedPlaceID: String?
+    private var loadedRadiusKm: Double?
 
     init(getFeed: GetDiscoverFeedUseCase, setSaved: SetActivitySavedUseCase, location: LocationSelection, preferences: AppPreferences) {
         self.getFeed = getFeed; self.setSaved = setSaved; self.location = location; self.preferences = preferences
@@ -20,9 +21,9 @@ final class DiscoverHomeViewModel {
 
     var place: DiscoveryPlace { location.place }
 
-    /// Loads once, or again when the selected place changed.
+    /// Loads once, or again when the selected place or the preferred radius changed.
     func loadIfNeeded() async {
-        if case .loaded = state, loadedPlaceID == location.place.id { return }
+        if state.value != nil || state.isEmpty, loadedPlaceID == location.place.id, loadedRadiusKm == preferences.discovery.radiusKm { return }
         await load(showSkeleton: true)
     }
 
@@ -30,11 +31,12 @@ final class DiscoverHomeViewModel {
 
     private func load(showSkeleton: Bool) async {
         if showSkeleton { state = .loading }
-        let place = location.place
+        let place = location.place, radius = preferences.discovery.radiusKm
         do {
-            let feed = try await getFeed(near: place, radiusKm: preferences.discovery.radiusKm)
-            loadedPlaceID = place.id
+            let feed = try await getFeed(near: place, radiusKm: radius)
+            loadedPlaceID = place.id; loadedRadiusKm = radius
             state = feed.isEmpty ? .empty : .loaded(feed)
+            transientError = nil
         } catch {
             let e = AppError.from(error)
             if e == .cancelled { return }

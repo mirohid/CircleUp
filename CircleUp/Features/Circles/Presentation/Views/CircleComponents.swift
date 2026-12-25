@@ -1,15 +1,10 @@
 import SwiftUI
 
-extension Date {
-    var relativeText: Text { Text(self, format: .relative(presentation: .named)) }
-}
-
 struct RoleBadge: View {
     let role: CircleRole
     var body: some View {
         if role != .member {
-            Text(role.name).font(AppTypography.caption.weight(.semibold)).foregroundStyle(AppColors.primary)
-                .padding(.horizontal, 8).padding(.vertical, 2).background(AppColors.primaryLight, in: Capsule())
+            TagPill(role.name)
         }
     }
 }
@@ -29,7 +24,7 @@ struct PostCardView: View {
                 AvatarCircle(name: post.authorName, size: 40)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(post.authorName).font(AppTypography.subheadline.weight(.semibold)).foregroundStyle(AppColors.textPrimary)
-                    post.createdAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    post.createdAt.relativeText.appCaption()
                 }
                 Spacer()
                 if post.isPinned { Label("Pinned", systemImage: "pin.fill").font(AppTypography.caption).foregroundStyle(AppColors.primary) }
@@ -79,47 +74,7 @@ struct PollResultsView: View {
                         .accessibilityLabel("\(o.text), \(o.votes) votes")
                 } else { row.accessibilityElement(children: .combine) }
             }
-            Text("\(poll.totalVotes) votes").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-struct SectionLink: View {
-    let title: LocalizedStringKey
-    var subtitle: LocalizedStringKey? = nil
-    let icon: String
-    var badge: Int = 0
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: icon).foregroundStyle(AppColors.primary).frame(width: 36, height: 36).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.sm))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                    if let subtitle { Text(subtitle).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
-                }
-                Spacer()
-                if badge > 0 { Text("\(badge)").font(AppTypography.caption.weight(.bold)).foregroundStyle(AppColors.onPrimary).padding(.horizontal, 8).padding(.vertical, 2).background(AppColors.error, in: Capsule()) }
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(AppColors.textSecondary)
-            }.frame(minHeight: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-}
-
-/// Generic wrapper for list screens: loading skeleton / failure / empty / content.
-struct LoadStateContent<Value: Sendable, Content: View>: View {
-    let state: LoadState<Value>
-    var emptyIcon: String
-    var emptyTitle: LocalizedStringKey
-    var emptyMessage: LocalizedStringKey
-    var retry: () -> Void
-    @ViewBuilder var content: (Value) -> Content
-    var body: some View {
-        switch state {
-        case .idle, .loading: VStack(spacing: AppSpacing.md) { ForEach(0..<4, id: \.self) { _ in SkeletonBlock(height: 72) } }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-        case .failed(let e): ErrorBanner(error: e, retry: retry).padding().frame(maxHeight: .infinity, alignment: .top)
-        case .empty: EmptyStateView(icon: emptyIcon, title: emptyTitle, message: emptyMessage)
-        case .loaded(let v): content(v)
+            Text("\(poll.totalVotes) votes").appCaption().frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

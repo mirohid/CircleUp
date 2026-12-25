@@ -38,7 +38,7 @@ struct CreatePostView: View {
         case .empty: EmptyStateView(icon: AppIcons.circles, title: "Join a Circle first", message: "You can post once you're a member of a Circle.", actionTitle: "Create a Circle") { router.push(.createCircle(FlowRef(container.makeCircleWizard()))) }
         case .loaded(let list):
             VStack(alignment: .leading, spacing: 4) {
-                Text("Post to").font(AppTypography.subheadline.weight(.medium)).foregroundStyle(AppColors.textPrimary)
+                Text("Post to").appFieldLabel()
                 Menu {
                     ForEach(list) { c in Button(c.name) { Task { await viewModel.select(c.id) } } }
                 } label: {
@@ -57,7 +57,7 @@ struct CreatePostView: View {
             ForEach(viewModel.draft.pollOptions.indices, id: \.self) { i in
                 HStack {
                     TextField("Option \(i + 1)", text: $viewModel.draft.pollOptions[i]).padding(.horizontal, AppSpacing.md).frame(minHeight: AppSpacing.inputHeight)
-                        .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md)).overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(AppColors.border))
+                        .appInputBox()
                         .accessibilityIdentifier("post.option.\(i)")
                     if viewModel.draft.pollOptions.count > 2 { Button { viewModel.removeOption(at: i) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(AppColors.error).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Remove option \(i + 1)") }
                 }
@@ -85,17 +85,17 @@ struct DraftsView: View {
     var body: some View {
         Group {
             switch viewModel.state {
-            case .idle, .loading: VStack(spacing: AppSpacing.md) { ForEach(0..<3, id: \.self) { _ in SkeletonBlock(height: 64) } }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-            case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }.padding().frame(maxHeight: .infinity, alignment: .top)
+            case .idle, .loading: SkeletonList(count: 3, height: 64)
+            case .failed(let e): LoadFailureView(error: e) { Task { await viewModel.load() } }
             case .empty: EmptyStateView(icon: "doc.text", title: "No drafts", message: "Unfinished activities and Circles are saved here automatically.")
             case .loaded(let drafts):
-                List {
+                AppList {
                     if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                     ForEach(drafts) { d in
                         Button { resume(d) } label: { row(d) }
                             .swipeActions { Button("Delete", role: .destructive) { Task { await viewModel.delete(d) } } }
                     }
-                }.listStyle(.plain)
+                }
             }
         }
         .appScreenBackground().navigationTitle("Drafts").navigationBarTitleDisplayMode(.inline)
@@ -108,10 +108,10 @@ struct DraftsView: View {
         case .circle(let c): (AppIcons.circles, c.name.isEmpty ? String(localized: "Untitled Circle") : c.name, "Circle")
         }
         return HStack(spacing: AppSpacing.sm) {
-            Image(systemName: icon).foregroundStyle(AppColors.primary).frame(width: 44, height: 44).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.sm))
+            IconTile(systemName: icon, size: 44)
             VStack(alignment: .leading) {
-                Text(title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                HStack { Text(kind); Text("·"); Text(d.updatedAt, format: .relative(presentation: .named)) }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text(title).appHeadline()
+                HStack { Text(kind); Text("·"); Text(d.updatedAt, format: .relative(presentation: .named)) }.appCaption()
             }
         }
     }

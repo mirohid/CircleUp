@@ -12,10 +12,10 @@ struct AllCategoriesView: View {
                         HStack(spacing: AppSpacing.sm) {
                             Button { router.push(.results(title: r.category.name, filter: ActivityFilter(categories: [r.category]))) } label: {
                                 HStack(spacing: AppSpacing.md) {
-                                    Image(systemName: r.category.symbol).font(.title3).foregroundStyle(AppColors.primary).frame(width: 48, height: 48).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md)).accessibilityHidden(true)
+                                    IconTile(systemName: r.category.symbol)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(r.category.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                        Text(r.count == 0 ? "Nothing nearby yet" : "\(r.count) upcoming nearby").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                                        Text(r.category.name).appHeadline()
+                                        Text(r.count == 0 ? "Nothing nearby yet" : "\(r.count) upcoming nearby").appCaption()
                                     }
                                     Spacer(minLength: 0)
                                 }.contentShape(Rectangle())
@@ -38,7 +38,7 @@ struct WeekendActivitiesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: AppSpacing.md) {
-                Label("This weekend near \(viewModel.place.name)", systemImage: "sun.max").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Label("This weekend near \(viewModel.place.name)", systemImage: "sun.max").appSubheadSecondary()
                 if let e = viewModel.transientError { ErrorBanner(error: e) }
                 switch viewModel.state {
                 case .idle, .loading: ForEach(0..<3, id: \.self) { _ in ActivityCardSkeleton() }
@@ -46,16 +46,16 @@ struct WeekendActivitiesView: View {
                 case .empty: EmptyStateView(icon: "sun.max", title: "Quiet weekend nearby", message: "Nothing is scheduled yet. Check back, or host something yourself.")
                 case .loaded(let items):
                     ForEach(DayGrouping.group(items), id: \.day) { g in
-                        Text(g.day, format: .dateTime.weekday(.wide).month().day()).font(AppTypography.title).foregroundStyle(AppColors.textPrimary).padding(.top, AppSpacing.xs)
+                        Text(g.day, format: .dateTime.weekday(.wide).month().day()).appSectionTitle().padding(.top, AppSpacing.xs)
                         ForEach(g.items) { a in
                             ActivityCardLink(activity: a) { Task { await viewModel.toggleSave(a.id) } }.task { await viewModel.loadMoreIfNeeded(current: a) }
                         }
                     }
-                    if viewModel.isLoadingMore { ProgressView().frame(maxWidth: .infinity) }
+                    LoadMoreFooter(isLoading: viewModel.isLoadingMore, failed: viewModel.loadMoreFailed) { Task { await viewModel.retryLoadMore() } }
                 }
             }.padding(AppSpacing.screenPadding).readableWidth()
         }
-        .appScreenBackground().refreshable { await viewModel.load() }
+        .appScreenBackground().refreshable { await viewModel.refresh() }
         .navigationTitle("This weekend").navigationBarTitleDisplayMode(.inline)
         .task { if case .idle = viewModel.state { await viewModel.load() } }
     }
@@ -82,7 +82,7 @@ struct SortOptionsView: View {
             List(SortOption.allCases) { s in
                 Button { onSelect(s); dismiss() } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) { Text(s.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); Text(s.detail).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                        VStack(alignment: .leading, spacing: 2) { Text(s.name).appHeadline(); Text(s.detail).appCaption() }
                         Spacer(); if s == selected { Image(systemName: "checkmark").foregroundStyle(AppColors.primary) }
                     }.frame(minHeight: 52)
                 }.accessibilityAddTraits(s == selected ? .isSelected : []).accessibilityIdentifier("sort.\(s.rawValue)")
@@ -107,7 +107,7 @@ struct LocationPermissionDeniedView: View {
                 Image(systemName: "location.slash.fill").font(.system(size: 56)).foregroundStyle(AppColors.primary).padding(.top, AppSpacing.xl).accessibilityHidden(true)
                 Text("Location is turned off").font(AppTypography.largeTitle).multilineTextAlignment(.center).foregroundStyle(AppColors.textPrimary)
                 Text("CircleUp uses your approximate location to show activities near you. You can turn it on in Settings, or just pick a city instead.")
-                    .font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
+                    .appBodySecondary().multilineTextAlignment(.center)
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Label("Only your approximate area is used", systemImage: "checkmark.shield")
                     Label("Your exact location is never shown to others", systemImage: "eye.slash")

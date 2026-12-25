@@ -17,6 +17,9 @@ struct APIClient: APIClientProtocol {
     let tokens: AuthTokenProvider
     var retry = RetryPolicy()
     var decoder: JSONDecoder = .api
+    /// Called when an authenticated request is rejected for good (expired session, failed refresh).
+    /// The composition root points this at `SessionManager.sessionDidExpire`.
+    var onAuthFailure: (@Sendable () async -> Void)?
     private let log = AppLogger(.network)
 
     init(environment: APIEnvironment, session: URLSession = .shared, tokens: AuthTokenProvider = NoAuthTokenProvider(), retry: RetryPolicy = RetryPolicy()) {
@@ -66,6 +69,7 @@ struct APIClient: APIClientProtocol {
                     attempt += 1
                     continue
                 }
+                if endpoint.requiresAuth, appError.requiresReauthentication { await onAuthFailure?() }
                 throw appError
             }
         }

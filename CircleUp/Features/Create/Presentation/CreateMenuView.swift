@@ -8,7 +8,7 @@ struct CreateMenuView: View {
 
     var body: some View {
         ScreenScaffold {
-            Text("What do you want to create?").font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
+            Text("What do you want to create?").appSectionTitle()
             option("Activity", "Host something and invite people nearby.", "calendar.badge.plus", "create.activity", .createActivity(FlowRef(container.makeActivityWizard())))
             option("Circle", "Start a community around a shared interest.", AppIcons.circles, "create.circle", .createCircle(FlowRef(container.makeCircleWizard())))
             option("Post", "Share an update with one of your Circles.", "square.and.pencil", "create.post", .createPost(circleID: nil))
@@ -34,13 +34,12 @@ struct CreateMenuView: View {
     private func option(_ title: LocalizedStringKey, _ text: LocalizedStringKey, _ icon: String, _ id: String, _ route: @autoclosure @escaping () -> Route) -> some View {
         Button { router.push(route()) } label: {
             HStack(spacing: AppSpacing.md) {
-                Image(systemName: icon).font(.title2).foregroundStyle(AppColors.primary)
-                    .frame(width: 56, height: 56).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                IconTile(systemName: icon, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                    Text(text).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.leading)
+                    Text(title).appHeadline()
+                    Text(text).appSubheadSecondary().multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 0); Image(systemName: "chevron.right").foregroundStyle(AppColors.textSecondary)
+                Spacer(minLength: 0); DisclosureChevron()
             }.appCard()
         }
         .buttonStyle(.plain).accessibilityIdentifier("create.\(id)")

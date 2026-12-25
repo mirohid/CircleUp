@@ -37,6 +37,9 @@ enum ProfileRules {
     static func nameError(_ v: String) -> String? {
         nameRange.contains(v.trimmingCharacters(in: .whitespacesAndNewlines).count) ? nil : String(localized: "Use \(nameRange.lowerBound)–\(nameRange.upperBound) characters.")
     }
+    /// Usernames are stored trimmed and lowercased; the same rule applies at sign-up and when editing.
+    static func normalizedUsername(_ v: String) -> String { v.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
     static func usernameError(_ v: String) -> String? {
         let u = v.trimmingCharacters(in: .whitespacesAndNewlines)
         guard usernameRange.contains(u.count) else { return String(localized: "Use \(usernameRange.lowerBound)–\(usernameRange.upperBound) characters.") }

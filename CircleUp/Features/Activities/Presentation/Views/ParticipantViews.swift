@@ -8,11 +8,11 @@ struct ParticipantListView: View {
     var body: some View {
         Group {
             switch viewModel.state {
-            case .idle, .loading: VStack(spacing: AppSpacing.md) { ForEach(0..<6, id: \.self) { _ in SkeletonBlock(height: 48) } }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-            case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }.padding().frame(maxHeight: .infinity, alignment: .top)
+            case .idle, .loading: SkeletonList(count: 6, height: 48)
+            case .failed(let e): LoadFailureView(error: e) { Task { await viewModel.load() } }
             case .empty: EmptyStateView(icon: "person.2", title: viewModel.kind == .waitlist ? "Nobody on the waitlist" : "No participants yet", message: viewModel.kind == .waitlist ? "People who join a full activity show up here." : "Be the first to join.")
             case .loaded(let people):
-                List(people) { p in
+                AppList(people) { p in
                     Button { router.push(.attendeeProfile(activityID: viewModel.activityID, participant: p)) } label: {
                         HStack(spacing: AppSpacing.sm) {
                             AvatarCircle(name: p.name)
@@ -21,11 +21,11 @@ struct ParticipantListView: View {
                                 if p.role == .host { Text("Host").font(AppTypography.caption).foregroundStyle(AppColors.primary) }
                                 else if p.checkedIn { Text("Checked in").font(AppTypography.caption).foregroundStyle(AppColors.success) }
                             }
-                            Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AppColors.textSecondary)
+                            Spacer(); DisclosureChevron()
                         }
                     }
                 }
-                .listStyle(.plain).refreshable { await viewModel.load() }
+                .refreshable { await viewModel.load() }
             }
         }
         .appScreenBackground()
@@ -50,9 +50,9 @@ struct JoinRequestsView: View {
                     ForEach(list) { r in
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             HStack { AvatarCircle(name: r.participant.name); VStack(alignment: .leading) {
-                                Text(r.participant.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                Text(r.createdAt, format: .relative(presentation: .named)).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) } }
-                            if !r.message.isEmpty { Text(r.message).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                                Text(r.participant.name).appHeadline()
+                                Text(r.createdAt, format: .relative(presentation: .named)).appCaption() } }
+                            if !r.message.isEmpty { Text(r.message).appSubheadSecondary() }
                             AdaptiveRow {
                                 Button("Decline") { Task { await viewModel.decide(r, approve: false) } }.buttonStyle(.appOutline).accessibilityIdentifier("request.decline.\(r.id)")
                                 Button("Approve") { Task { await viewModel.decide(r, approve: true) } }.buttonStyle(.appPrimary).accessibilityIdentifier("request.approve.\(r.id)")

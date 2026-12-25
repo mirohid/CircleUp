@@ -95,14 +95,24 @@ enum SortOption: String, CaseIterable, Identifiable, Hashable, Sendable {
 struct ActivityFilter: Hashable, Sendable {
     var query = ""
     var categories: Set<ActivityCategory> = []
-    var maxDistanceKm: Double = 25
+    var maxDistanceKm: Double = ActivityFilter.defaultDistanceKm
     var dateRange: DateRange = .anytime
     var freeOnly = false
     var sort: SortOption = .relevance
 
     /// Number of non-default refinements (for the filter badge). Query and sort are not counted.
-    var activeCount: Int {
-        (categories.isEmpty ? 0 : 1) + (maxDistanceKm != 25 ? 1 : 0) + (dateRange != .anytime ? 1 : 0) + (freeOnly ? 1 : 0)
+    var activeCount: Int { activeCount(baselineDistanceKm: Self.defaultDistanceKm) }
+
+    static let defaultDistanceKm: Double = 25
+
+    /// Same count, measured against the person's own preferred radius rather than the app default.
+    func activeCount(baselineDistanceKm: Double) -> Int {
+        (categories.isEmpty ? 0 : 1) + (maxDistanceKm != baselineDistanceKm ? 1 : 0) + (dateRange != .anytime ? 1 : 0) + (freeOnly ? 1 : 0)
+    }
+
+    /// Drops every refinement but keeps what the person typed and how they sorted.
+    func cleared(distanceKm: Double = ActivityFilter.defaultDistanceKm) -> ActivityFilter {
+        ActivityFilter(query: query, maxDistanceKm: distanceKm, sort: sort)
     }
 }
 

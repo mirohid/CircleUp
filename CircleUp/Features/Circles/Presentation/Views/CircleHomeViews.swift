@@ -9,8 +9,8 @@ struct CircleDetailView: View {
     var body: some View {
         Group {
             switch viewModel.state {
-            case .idle, .loading: VStack(spacing: AppSpacing.md) { SkeletonBlock(height: 160); SkeletonBlock(height: 52); SkeletonBlock(height: 120) }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-            case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }.padding().frame(maxHeight: .infinity, alignment: .top)
+            case .idle, .loading: SkeletonList(count: 2, height: 86, headerHeight: 160)
+            case .failed(let e): LoadFailureView(error: e) { Task { await viewModel.load() } }
             case .empty: EmptyStateView(icon: AppIcons.circles, title: "Circle not found", message: "It may have been removed.")
             case .loaded(let d): content(d)
             }
@@ -35,7 +35,7 @@ struct CircleDetailView: View {
                         SectionLink(title: "Activities", subtitle: "\(d.activityCount) upcoming", icon: "calendar") { router.push(.circleActivities(id: id)) }; Divider()
                         SectionLink(title: "Announcements", icon: "megaphone") { router.push(.circleAnnouncements(id: id, status: st)) }
                         if st.isMember { Divider(); SectionLink(title: "Invite people", icon: "person.badge.plus") { router.push(.inviteMembers(id: id)) } }
-                    }.padding(.horizontal, AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                    }.padding(.horizontal, AppSpacing.md).appGroupedCard()
                     if st.canModerate { adminTools(d) }
                     feedPreview(d)
                 }
@@ -49,13 +49,13 @@ struct CircleDetailView: View {
                 .frame(height: 120).clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
                 .overlay(Image(systemName: d.summary.category.symbol).font(.system(size: 44)).foregroundStyle(AppColors.onPrimary.opacity(0.9)))
                 .accessibilityHidden(true)
-            Text(d.summary.name).font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
+            Text(d.summary.name).appScreenTitle()
             HStack(spacing: AppSpacing.md) {
                 Label("\(d.summary.memberCount) members", systemImage: "person.2")
                 Label(d.isPrivate ? "Private" : "Public", systemImage: d.isPrivate ? "lock" : "globe")
                 if d.myStatus.canModerate { RoleBadge(role: d.myStatus == .admin ? .admin : .moderator) }
-            }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
-            Text(d.summary.summary).font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+            }.appCaption()
+            Text(d.summary.summary).appBodySecondary()
         }
     }
 
@@ -67,12 +67,12 @@ struct CircleDetailView: View {
             else { LoadingButton(title: "Join Circle", isLoading: viewModel.isSubmitting) { Task { await viewModel.joinOpen() } }.accessibilityIdentifier("circle.join") }
         case .requested:
             VStack(spacing: AppSpacing.sm) {
-                Label("Your request is waiting for approval", systemImage: "hourglass").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Label("Your request is waiting for approval", systemImage: "hourglass").appSubheadSecondary()
                 Button("Cancel request") { Task { await viewModel.cancelRequest() } }.buttonStyle(.appOutline).disabled(viewModel.isSubmitting)
             }
         case .invited:
             VStack(spacing: AppSpacing.sm) {
-                Text("\(d.invitedBy ?? String(localized: "A member")) invited you to join").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text("\(d.invitedBy ?? String(localized: "A member")) invited you to join").appSubheadSecondary()
                 AdaptiveRow { Button("Decline") { Task { await viewModel.respondToInvite(accept: false) } }.buttonStyle(.appOutline)
                     Button("Accept") { Task { await viewModel.respondToInvite(accept: true) } }.buttonStyle(.appPrimary).accessibilityIdentifier("circle.accept") }.disabled(viewModel.isSubmitting)
             }
@@ -89,15 +89,15 @@ struct CircleDetailView: View {
         return VStack(spacing: 0) {
             SectionLink(title: "Join requests", icon: "person.crop.circle.badge.questionmark") { router.push(.circleRequests(id: id)) }; Divider()
             SectionLink(title: "Moderation", subtitle: "Reports and activity log", icon: "shield.lefthalf.filled") { router.push(.circleModeration(id: id)) }
-        }.padding(.horizontal, AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+        }.padding(.horizontal, AppSpacing.md).appGroupedCard()
     }
 
     private func feedPreview(_ d: CircleDetail) -> some View {
         let id = viewModel.circleID, st = d.myStatus
         return VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            HStack { Text("Latest posts").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); Spacer()
+            HStack { Text("Latest posts").appHeadline(); Spacer()
                 Button("See all") { router.push(.circleFeed(id: id, status: st)) }.accessibilityIdentifier("circle.seeAll") }
-            if viewModel.previewPosts.isEmpty { Text("No posts yet.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+            if viewModel.previewPosts.isEmpty { Text("No posts yet.").appSubheadSecondary() }
             ForEach(viewModel.previewPosts) { p in
                 PostCardView(post: p, canInteract: false, onOpen: { router.push(.postDetail(postID: p.id, circleID: id, status: st)) },
                              onComments: { router.push(.postComments(postID: p.id, circleID: id, status: st)) },
@@ -115,18 +115,14 @@ struct CircleJoinRequestView: View {
 
     var body: some View {
         if let result {
-            VStack(spacing: AppSpacing.lg) {
-                Spacer()
-                Image(systemName: result == .member ? AppIcons.check : "paperplane.fill").font(.system(size: 72)).foregroundStyle(AppColors.success).accessibilityHidden(true)
-                Text(result == .member ? "You're in!" : "Request sent").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-                Text(result == .member ? "Welcome to the Circle." : "An admin will review your request. We'll let you know.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-                Spacer()
-                Button("Done") { router.path.removeLast() }.buttonStyle(.appPrimary).accessibilityIdentifier("joinRequest.done")
-            }.padding(AppSpacing.screenPadding).appScreenBackground().navigationBarBackButtonHidden()
+            StatusScreen(icon: result == .member ? AppIcons.check : "paperplane.fill", tint: AppColors.success, title: result == .member ? "You're in!" : "Request sent",
+                         message: result == .member ? "Welcome to the Circle." : "An admin will review your request. We'll let you know.", prominent: true) {
+                Button("Done") { router.pop() }.buttonStyle(.appPrimary).accessibilityIdentifier("joinRequest.done")
+            }.navigationBarBackButtonHidden()
         } else {
             ScreenScaffold {
-                Text("Request to join").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-                Text("Tell the admins a little about yourself. This is optional.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+                Text("Request to join").appScreenTitle()
+                Text("Tell the admins a little about yourself. This is optional.").appBodySecondary()
                 if let e = viewModel.error { ErrorBanner(error: e) }
                 FormTextArea(title: "Your message", text: $viewModel.message, limit: 300, error: viewModel.messageError, identifier: "joinRequest.message")
                 LoadingButton(title: "Send request", isLoading: viewModel.isSubmitting) { Task { result = await viewModel.send() } }
@@ -142,12 +138,12 @@ struct CircleAboutView: View {
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: AppIcons.circles, emptyTitle: "Not found", emptyMessage: "This Circle may have been removed.", retry: { Task { await viewModel.load() } }) { d in
             ScreenScaffold {
-                Text("About").font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Text(d.about).font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+                Text("About").appSectionTitle()
+                Text(d.about).appBodySecondary()
                 HStack { Label(d.isPrivate ? "Private" : "Public", systemImage: d.isPrivate ? "lock" : "globe")
-                    Label("Created \(d.createdAt.formatted(.dateTime.month().year()))", systemImage: "calendar") }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    Label("Created \(d.createdAt.formatted(.dateTime.month().year()))", systemImage: "calendar") }.appCaption()
                 Divider()
-                Text("Community rules").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                Text("Community rules").appHeadline()
                 if d.rules.isEmpty { Text("This Circle hasn't set any rules yet.").foregroundStyle(AppColors.textSecondary) }
                 ForEach(Array(d.rules.enumerated()), id: \.offset) { i, r in
                     HStack(alignment: .top) { Text("\(i + 1)").font(AppTypography.caption.weight(.bold)).foregroundStyle(AppColors.onPrimary).frame(width: 24, height: 24).background(AppColors.primary, in: Circle()); Text(r).font(AppTypography.body).foregroundStyle(AppColors.textPrimary) }
@@ -181,9 +177,9 @@ struct CircleInvitationsView: View {
                     ForEach(list) { i in
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             Button { router.push(.circle(id: i.circle.id)) } label: {
-                                HStack { Image(systemName: i.circle.category.symbol).foregroundStyle(AppColors.primary).frame(width: 48, height: 48).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md))
-                                    VStack(alignment: .leading) { Text(i.circle.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                        Text("Invited by \(i.invitedBy)").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }; Spacer() }
+                                HStack { IconTile(systemName: i.circle.category.symbol)
+                                    VStack(alignment: .leading) { Text(i.circle.name).appHeadline()
+                                        Text("Invited by \(i.invitedBy)").appCaption() }; Spacer() }
                             }.buttonStyle(.plain)
                             AdaptiveRow { Button("Decline") { Task { await viewModel.respond(i, accept: false) } }.buttonStyle(.appOutline)
                                 Button("Accept") { Task { await viewModel.respond(i, accept: true) } }.buttonStyle(.appPrimary) }.disabled(viewModel.isSubmitting)

@@ -18,39 +18,6 @@ struct ActivityLoader<Content: View>: View {
     }
 }
 
-struct AvatarCircle: View {
-    let name: String
-    var size: CGFloat = 44
-    var body: some View {
-        Text(String(name.prefix(1)).uppercased()).font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(AppColors.primary)
-            .frame(width: size, height: size).background(AppColors.primaryLight, in: Circle()).accessibilityHidden(true)
-    }
-}
-
-struct StarRatingView: View {
-    let rating: Double
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(1...5, id: \.self) { i in Image(systemName: Double(i) <= rating.rounded() ? "star.fill" : "star").foregroundStyle(AppColors.warning) }
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Rated \(rating, specifier: "%.1f") out of 5")
-    }
-}
-
-/// Tap-to-rate stars (min 44pt targets).
-struct StarPicker: View {
-    @Binding var rating: Int
-    var body: some View {
-        HStack {
-            ForEach(1...5, id: \.self) { i in
-                Button { rating = i } label: { Image(systemName: i <= rating ? "star.fill" : "star").font(.title).foregroundStyle(AppColors.warning).frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("\(i) star\(i == 1 ? "" : "s")").accessibilityAddTraits(i == rating ? .isSelected : [])
-                    .accessibilityIdentifier("star.\(i)")
-            }
-        }
-    }
-}
-
 extension ActivityDetail {
     var dateRangeText: String {
         let day = activity.startsAt.formatted(.dateTime.weekday(.wide).month(.wide).day())

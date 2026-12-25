@@ -10,12 +10,15 @@ struct AppTextField: View {
     var contentType: UITextContentType? = nil
     var keyboard: UIKeyboardType = .default
     var identifier: String = ""
+    /// Defaults suit emails, usernames and passwords. Use `.words` for names and `.sentences` for free text.
+    var capitalization: TextInputAutocapitalization = .never
+    var autocorrection = false
     @State private var revealed = false
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-            Text(title).font(AppTypography.subheadline.weight(.medium)).foregroundStyle(AppColors.textPrimary)
+            Text(title).appFieldLabel()
             HStack(spacing: AppSpacing.xs) {
                 if let icon { Image(systemName: icon).foregroundStyle(AppColors.textSecondary).accessibilityHidden(true) }
                 field
@@ -28,13 +31,8 @@ struct AppTextField: View {
             }
             .padding(.horizontal, AppSpacing.md)
             .frame(minHeight: AppSpacing.inputHeight)
-            .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md))
-            .overlay(RoundedRectangle(cornerRadius: AppRadius.md)
-                .stroke(error != nil ? AppColors.error : (focused ? AppColors.primary : AppColors.border), lineWidth: 1))
-            if let error {
-                Text(error).font(AppTypography.caption).foregroundStyle(AppColors.error)
-                    .accessibilityIdentifier("\(identifier).error")
-            }
+            .appInputBox(isError: error != nil, isFocused: focused)
+            if let error { FieldErrorText(message: error).accessibilityIdentifier("\(identifier).error") }
         }
     }
 
@@ -44,8 +42,8 @@ struct AppTextField: View {
         }
         .textContentType(contentType)
         .keyboardType(keyboard)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
+        .textInputAutocapitalization(isSecure ? .never : capitalization)
+        .autocorrectionDisabled(isSecure || !autocorrection)
         .focused($focused)
         .accessibilityIdentifier(identifier)
     }

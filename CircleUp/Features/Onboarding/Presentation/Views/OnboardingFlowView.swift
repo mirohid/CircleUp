@@ -45,7 +45,7 @@ struct ProfileSetupView: View {
     var body: some View {
         let avatarData = viewModel.avatarData
         return ScreenScaffold {
-            Text("Set up your profile").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
+            Text("Set up your profile").appScreenTitle()
             if let e = viewModel.error { ErrorBanner(error: e) }
             PhotosPicker(selection: $photoItem, matching: .images) {
                 HStack(spacing: AppSpacing.md) {
@@ -54,16 +54,20 @@ struct ProfileSetupView: View {
                 }
             }
             .accessibilityIdentifier("profile.photo")
-            AppTextField(title: "Display name", text: $viewModel.displayName, icon: AppIcons.person, error: viewModel.nameError, contentType: .name, identifier: "profile.name")
+            AppTextField(title: "Display name", text: $viewModel.displayName, icon: AppIcons.person, error: viewModel.nameError, contentType: .name, identifier: "profile.name", capitalization: .words)
             AppTextField(title: "Username", text: $viewModel.username, icon: "at", error: viewModel.usernameError, contentType: .username, identifier: "profile.username")
-            AppTextField(title: "Bio (optional)", text: $viewModel.bio, identifier: "profile.bio")
+            FormTextArea(title: "Bio (optional)", text: $viewModel.bio, limit: ProfileRules.maxBio, error: viewModel.bioError, lines: 2...5, identifier: "profile.bio")
             LoadingButton(title: "Continue", isLoading: viewModel.isSubmitting) {
                 Task { if await viewModel.submitProfile() { onNext() } }
             }.accessibilityIdentifier("profile.submit")
         }
         .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
         .onChange(of: photoItem) { _, item in
-            Task { viewModel.setAvatar(try? await item?.loadTransferable(type: Data.self)) }
+            guard let item else { viewModel.setAvatar(nil); return }
+            Task {
+                do { viewModel.setAvatar(try await item.loadTransferable(type: Data.self)) }
+                catch { viewModel.avatarLoadFailed() }
+            }
         }
     }
 }
@@ -90,9 +94,9 @@ struct SelectInterestsView: View {
 
     var body: some View {
         ScreenScaffold {
-            Text("What are you into?").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
+            Text("What are you into?").appScreenTitle()
             Text("Pick at least \(SaveInterestsUseCase.minimum). We'll use these to suggest activities and Circles.")
-                .font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+                .appBodySecondary()
             if let e = viewModel.error { ErrorBanner(error: e) }
             content
             Button("Continue") { Task { if await viewModel.submitInterests() { onNext() } } }
@@ -112,16 +116,8 @@ struct SelectInterestsView: View {
         case .loaded(let list):
             LazyVGrid(columns: columns, spacing: AppSpacing.sm) {
                 ForEach(list) { item in
-                    let on = viewModel.selected.contains(item.id)
-                    Button { viewModel.toggle(item) } label: {
-                        Label(item.name, systemImage: item.symbol).font(AppTypography.subheadline.weight(.medium)).lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .foregroundStyle(on ? AppColors.onPrimary : AppColors.textPrimary)
-                            .background(on ? AppColors.primary : AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md))
-                            .overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(on ? .clear : AppColors.border))
-                    }
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityIdentifier("interest.\(item.id)")
+                    SelectableChip(title: item.name, systemImage: item.symbol, isSelected: viewModel.selected.contains(item.id), fillsWidth: true, shape: .rounded) { viewModel.toggle(item) }
+                        .accessibilityIdentifier("interest.\(item.id)")
                 }
             }
         }
@@ -147,16 +143,11 @@ struct PermissionPromptView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: kind.icon).font(.system(size: 64)).foregroundStyle(AppColors.primary)
-                .frame(width: 140, height: 140).background(AppColors.primaryLight, in: Circle()).accessibilityHidden(true)
-            Text(kind.title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.center)
-            Text(kind.message).font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
+        StatusScreen(icon: kind.icon, title: kind.title, message: kind.message, iconSize: 64, hero: true) {
             if viewModel.status == .denied || viewModel.status == .restricted {
                 Text("This is turned off. You can enable it in Settings.").font(AppTypography.caption).foregroundStyle(AppColors.warning)
             }
-            Spacer()
+        } actions: {
             if viewModel.status == .denied {
                 Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.appSecondary)
             } else if viewModel.status != .granted {
@@ -170,7 +161,6 @@ struct PermissionPromptView: View {
                 Button("Not now", action: onNext).buttonStyle(.appOutline).accessibilityIdentifier("permission.skip")
             }
         }
-        .padding(AppSpacing.screenPadding).appScreenBackground()
         .navigationBarBackButtonHidden()
         .task { await viewModel.refresh() }
     }
@@ -182,17 +172,13 @@ struct CompletionView: View {
     @Bindable var viewModel: OnboardingViewModel
 
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "party.popper.fill").font(.system(size: 72)).foregroundStyle(AppColors.primary).accessibilityHidden(true)
-            Text("You're all set!").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-            Text("Time to find your people.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+        StatusScreen(icon: "party.popper.fill", title: "You're all set!", message: "Time to find your people.", prominent: true) {
             if let e = viewModel.error { ErrorBanner(error: e) { Task { await finish() } } }
-            Spacer()
+        } actions: {
             LoadingButton(title: "Start exploring", isLoading: viewModel.isSubmitting) { Task { await finish() } }
                 .accessibilityIdentifier("completion.start")
         }
-        .padding(AppSpacing.screenPadding).appScreenBackground().navigationBarBackButtonHidden()
+        .navigationBarBackButtonHidden()
     }
 
     private func finish() async { if let user = await viewModel.finish() { container.session.didAuthenticate(user) } }

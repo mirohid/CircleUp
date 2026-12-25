@@ -17,31 +17,45 @@ final class ActivityListViewModel {
     private let setSaved: SetActivitySavedUseCase
     private let history: SearchHistoryUseCases
     private let location: LocationSelection
+    /// The distance that counts as "no distance filter" (the person's preferred radius).
+    let baselineDistanceKm: Double
 
     init(title: String, filter: ActivityFilter, search: SearchActivitiesUseCase, setSaved: SetActivitySavedUseCase,
-         history: SearchHistoryUseCases, location: LocationSelection) {
+         history: SearchHistoryUseCases, location: LocationSelection, baselineDistanceKm: Double = ActivityFilter.defaultDistanceKm) {
         self.title = title; self.filter = filter; self.search = search; self.setSaved = setSaved
-        self.history = history; self.location = location
+        self.history = history; self.location = location; self.baselineDistanceKm = baselineDistanceKm
     }
+
+    var activeFilterCount: Int { filter.activeCount(baselineDistanceKm: baselineDistanceKm) }
+    func clearFilters() async { await apply(filter.cleared(distanceKm: baselineDistanceKm)) }
 
     var place: DiscoveryPlace { location.place }
     var canLoadMore: Bool { nextOffset != nil }
     var items: [Activity] { state.value ?? [] }
 
-    func load() async {
+    /// Pull-to-refresh: keeps the current results on screen (and on failure) instead of flashing skeletons.
+    func refresh() async { await load(keepingContent: true) }
+
+    func retryLoadMore() async { if let last = items.last { await loadMoreIfNeeded(current: last) } }
+
+    func load(keepingContent: Bool = false) async {
         generation += 1
         let gen = generation
-        state = .loading; nextOffset = nil; loadMoreFailed = false
+        let keep = keepingContent && state.value != nil
+        if !keep { state = .loading }
+        loadMoreFailed = false
         do {
             let page = try await search(filter, near: location.place)
             guard gen == generation else { return }     // a newer query superseded this one
             nextOffset = page.nextOffset
             state = page.items.isEmpty ? .empty : .loaded(page.items)
+            transientError = nil
             if !filter.query.isEmpty { await history.record(filter.query) }
         } catch {
             guard gen == generation else { return }
             let e = AppError.from(error)
-            if e != .cancelled { state = .failed(e) }
+            if e == .cancelled { return }
+            if keep { transientError = e } else { nextOffset = nil; state = .failed(e) }
         }
     }
 

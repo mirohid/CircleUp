@@ -9,15 +9,15 @@ struct ChatInboxView: View {
         Group {
             switch viewModel.state {
             case .idle, .loading:
-                VStack(spacing: AppSpacing.md) { ForEach(0..<5, id: \.self) { _ in SkeletonBlock(height: 56) } }.padding(AppSpacing.screenPadding).frame(maxHeight: .infinity, alignment: .top)
-            case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load(force: true) } }.padding().frame(maxHeight: .infinity, alignment: .top)
+                SkeletonList(count: 5, height: 56)
+            case .failed(let e): LoadFailureView(error: e) { Task { await viewModel.load(force: true) } }
             case .empty:
                 VStack(spacing: AppSpacing.md) {
                     if viewModel.requestCount > 0 { requestsRow.padding(.horizontal, AppSpacing.screenPadding) }
                     EmptyStateView(icon: AppIcons.chats, title: "No messages yet", message: "Join an activity or connect with someone to start chatting.", actionTitle: "New message") { router.push(.newConversation) }
                 }
             case .loaded:
-                List {
+                AppList {
                     if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                     if viewModel.requestCount > 0 { requestsRow.listRowBackground(AppColors.background) }
                     ForEach(viewModel.filtered) { c in
@@ -26,7 +26,7 @@ struct ChatInboxView: View {
                             .swipeActions { Button(c.notifications.isMuted() ? "Unmute" : "Mute", systemImage: c.notifications.isMuted() ? "bell" : "bell.slash") { Task { await viewModel.toggleMute(c) } }.tint(AppColors.primary) }
                     }
                 }
-                .listStyle(.plain)
+                
                 .overlay { if viewModel.filtered.isEmpty { EmptyStateView(icon: AppIcons.search, title: "No results", message: "No conversations match your search.") } }
                 .searchable(text: $viewModel.query, prompt: "Search chats")
                 .refreshable { await viewModel.load(force: true) }
@@ -68,17 +68,17 @@ struct ChatInboxView: View {
 
     private func row(_ c: Conversation) -> some View {
         HStack(spacing: AppSpacing.sm) {
-            if c.isGroup { Image(systemName: "person.3.fill").foregroundStyle(AppColors.primary).frame(width: 48, height: 48).background(AppColors.primaryLight, in: Circle()).accessibilityHidden(true) }
+            if c.isGroup { IconTile(systemName: "person.3.fill", circular: true) }
             else { AvatarCircle(name: c.title, size: 48) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(c.title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                    Text(c.title).appHeadline()
                     if c.notifications.isMuted() { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(AppColors.textSecondary).accessibilityLabel("Muted") }
                     Spacer()
-                    Text(c.lastMessageAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated)).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    Text(c.lastMessageAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated)).appCaption()
                 }
                 HStack {
-                    Text(c.requestState == .outgoingPending ? String(localized: "Request sent") : c.lastMessage).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).lineLimit(1)
+                    Text(c.requestState == .outgoingPending ? String(localized: "Request sent") : c.lastMessage).appSubheadSecondary().lineLimit(1)
                     Spacer()
                     if c.unreadCount > 0 { Text("\(c.unreadCount)").font(AppTypography.caption.weight(.bold)).foregroundStyle(AppColors.onPrimary)
                         .padding(.horizontal, 7).padding(.vertical, 2).background(c.notifications.isMuted() ? AppColors.textSecondary : AppColors.primary, in: Capsule()).accessibilityLabel("\(c.unreadCount) unread") }

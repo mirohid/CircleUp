@@ -230,13 +230,14 @@ final class MembersViewModel: CircleScopedViewModel {
     }
     func canChangeRole(_ m: CircleMember) -> Bool { myStatus.isAdmin && !m.isCurrentUser }
 
-    func remove(_ m: CircleMember) async {
-        guard canRemove(m) else { return }
-        if await submit({ try await useCases.removeMember(circleID: circleID, member: m) }) != nil { await load(force: true) }
+    /// Both return whether the change was made, so the screen only closes on success.
+    @discardableResult func remove(_ m: CircleMember) async -> Bool {
+        guard canRemove(m), await submit({ try await useCases.removeMember(circleID: circleID, member: m) }) != nil else { return false }
+        await load(force: true); return true
     }
-    func setRole(_ m: CircleMember, _ role: CircleRole) async {
-        guard canChangeRole(m) else { return }
-        if await submit({ try await useCases.setRole(circleID: circleID, member: m, role: role) }) != nil { await load(force: true) }
+    @discardableResult func setRole(_ m: CircleMember, _ role: CircleRole) async -> Bool {
+        guard canChangeRole(m), await submit({ try await useCases.setRole(circleID: circleID, member: m, role: role) }) != nil else { return false }
+        await load(force: true); return true
     }
 }
 

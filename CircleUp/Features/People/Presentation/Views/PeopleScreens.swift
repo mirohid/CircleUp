@@ -31,9 +31,9 @@ struct UserProfileView: View {
         return ScreenScaffold {
             VStack(spacing: AppSpacing.sm) {
                 AvatarCircle(name: s.name, size: 96)
-                Text(s.name).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Label(s.city, systemImage: "mappin.and.ellipse").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
-                if p.followsMe { Text("Follows you").font(AppTypography.caption).padding(.horizontal, 8).padding(.vertical, 2).background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary) }
+                Text(s.name).appSectionTitle()
+                Label(s.city, systemImage: "mappin.and.ellipse").appCaption()
+                if p.followsMe { TagPill(String(localized: "Follows you")) }
             }.frame(maxWidth: .infinity)
             if let e = viewModel.error { ErrorBanner(error: e) }
             HStack {
@@ -42,22 +42,22 @@ struct UserProfileView: View {
                 stat(p.followingCount, "Following") { router.push(.following(id: s.id, name: s.name)) }
             }
             actions(s)
-            Text(p.bio).font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
-            if !s.interests.isEmpty { HStack { ForEach(s.interests, id: \.self) { Text($0).font(AppTypography.caption).padding(.horizontal, 10).padding(.vertical, 4).background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary) } } }
+            Text(p.bio).appBodySecondary()
+            if !s.interests.isEmpty { InterestChips(names: s.interests) }
             if s.connection != .isSelf, s.mutualCount > 0 {
                 SectionLink(title: "Mutual connections", subtitle: "\(s.mutualCount) in common", icon: "person.2") { router.push(.mutualConnections(id: s.id, name: s.name)) }
-                    .padding(.horizontal, AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                    .padding(.horizontal, AppSpacing.md).appGroupedCard()
             }
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 Label(p.hostedCount == 1 ? "Hosted 1 activity" : "Hosted \(p.hostedCount) activities", systemImage: "calendar")
                 if !p.sharedCircles.isEmpty { Label("Circles: \(p.sharedCircles.joined(separator: ", "))", systemImage: AppIcons.circles) }
                 Label("On CircleUp since \(p.memberSince.formatted(.dateTime.month(.wide).year()))", systemImage: "clock")
-            }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+            }.appCaption()
         }
     }
 
     private func stat(_ n: Int, _ label: LocalizedStringKey, _ action: (() -> Void)?) -> some View {
-        let v = VStack { Text("\(n)").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); Text(label).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }.frame(maxWidth: .infinity, minHeight: 48)
+        let v = VStack { Text("\(n)").appHeadline(); Text(label).appCaption() }.frame(maxWidth: .infinity, minHeight: 48)
         return Group { if let action { Button(action: action) { v }.buttonStyle(.plain) } else { v } }
     }
 
@@ -103,14 +103,14 @@ struct SendRequestView: View {
         ScreenScaffold {
             HStack(spacing: AppSpacing.md) {
                 AvatarCircle(name: viewModel.person.name, size: 64)
-                VStack(alignment: .leading) { Text(viewModel.person.name).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                    Text(viewModel.person.headline).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).lineLimit(2) }
+                VStack(alignment: .leading) { Text(viewModel.person.name).appSectionTitle()
+                    Text(viewModel.person.headline).appCaption().lineLimit(2) }
             }
-            Text("Add a note so they know who you are. This is optional.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+            Text("Add a note so they know who you are. This is optional.").appBodySecondary()
             if let e = viewModel.error { ErrorBanner(error: e) }
             FormTextArea(title: "Message", text: $viewModel.message, limit: PeopleRules.maxRequestMessage, error: viewModel.messageError, identifier: "connect.message")
             LoadingButton(title: "Send request", isLoading: viewModel.isSubmitting) {
-                Task { if await viewModel.send() != nil { router.path.removeLast(); router.push(.requestSent(name: viewModel.person.name)) } }
+                Task { if await viewModel.send() != nil { router.replaceTop(with: .requestSent(name: viewModel.person.name)) } }
             }.disabled(viewModel.messageError != nil).accessibilityIdentifier("connect.send")
         }.navigationTitle("Connect").navigationBarTitleDisplayMode(.inline)
     }
@@ -121,15 +121,11 @@ struct RequestSentView: View {
     @Environment(TabRouter.self) private var router
     let name: String
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "paperplane.fill").font(.system(size: 64)).foregroundStyle(AppColors.success).accessibilityHidden(true)
-            Text("Request sent").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-            Text("\(name) will be notified. You'll see their reply in Requests.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-            Spacer()
-            Button("View requests") { router.path.removeLast(); router.push(.connectionRequests) }.buttonStyle(.appOutline)
-            Button("Done") { router.path.removeLast() }.buttonStyle(.appPrimary).accessibilityIdentifier("requestSent.done")
-        }.padding(AppSpacing.screenPadding).appScreenBackground().navigationBarBackButtonHidden()
+        StatusScreen(icon: "paperplane.fill", tint: AppColors.success, title: "Request sent",
+                     message: "\(name) will be notified. You'll see their reply in Requests.", prominent: true, iconSize: 64) {
+            Button("View requests") { router.replaceTop(with: .connectionRequests) }.buttonStyle(.appOutline)
+            Button("Done") { router.pop() }.buttonStyle(.appPrimary).accessibilityIdentifier("requestSent.done")
+        }.navigationBarBackButtonHidden()
     }
 }
 
@@ -148,9 +144,9 @@ struct ConnectionRequestsView: View {
                             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                                 Button { router.push(.user(id: r.person.id)) } label: {
                                     HStack { AvatarCircle(name: r.person.name, size: 48)
-                                        VStack(alignment: .leading) { Text(r.person.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); r.createdAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }; Spacer() }
+                                        VStack(alignment: .leading) { Text(r.person.name).appHeadline(); r.createdAt.relativeText.appCaption() }; Spacer() }
                                 }.buttonStyle(.plain)
-                                if !r.message.isEmpty { Text(r.message).font(AppTypography.body).foregroundStyle(AppColors.textSecondary) }
+                                if !r.message.isEmpty { Text(r.message).appBodySecondary() }
                                 if viewModel.tab == .received {
                                     AdaptiveRow { Button("Decline") { Task { await viewModel.respond(r, accept: false) } }.buttonStyle(.appOutline)
                                         Button("Accept") { Task { await viewModel.respond(r, accept: true) } }.buttonStyle(.appPrimary).accessibilityIdentifier("request.accept.\(r.id)") }.disabled(viewModel.busyID != nil)
@@ -227,22 +223,19 @@ struct BlockUserView: View {
     @State var viewModel: BlockUserViewModel
     let name: String
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "hand.raised.fill").font(.system(size: 56)).foregroundStyle(AppColors.error).accessibilityHidden(true)
-            Text("Block \(name)?").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.center)
+        StatusScreen(icon: "hand.raised.fill", tint: AppColors.error, title: "Block \(name)?", prominent: true, iconSize: 56) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 Label("They won't be able to find your profile or contact you.", systemImage: "eye.slash")
                 Label("Any connection, follow or pending request between you is removed.", systemImage: "person.2.slash")
                 Label("They aren't told you blocked them.", systemImage: "bell.slash")
-            }.font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+            }.appSubheadSecondary()
             if let e = viewModel.error { ErrorBanner(error: e) }
-            Spacer()
+        } actions: {
             LoadingButton(title: "Block", isLoading: viewModel.isSubmitting, destructive: true) {
-                Task { if await viewModel.block() { router.path.removeLast(min(2, router.path.count)) } }
+                Task { if await viewModel.block() { router.pop(2) } }      // leave the blocked person's profile too
             }.accessibilityIdentifier("block.confirm")
-            Button("Cancel") { router.path.removeLast() }.buttonStyle(.appOutline)
-        }.padding(AppSpacing.screenPadding).appScreenBackground().navigationTitle("Block").navigationBarTitleDisplayMode(.inline)
+            Button("Cancel") { router.pop() }.buttonStyle(.appOutline)
+        }.navigationTitle("Block").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -254,28 +247,13 @@ struct ReportUserView: View {
     @State private var sent = false
     var body: some View {
         if sent {
-            VStack(spacing: AppSpacing.lg) {
-                Spacer(); Image(systemName: AppIcons.check).font(.system(size: 72)).foregroundStyle(AppColors.success).accessibilityHidden(true)
-                Text("Thanks for letting us know").font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Text(viewModel.alsoBlock ? "We'll review your report. \(name) has been blocked." : "We'll review your report. It's confidential.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-                Spacer(); Button("Done") { router.path.removeLast(min(viewModel.alsoBlock ? 2 : 1, router.path.count)) }.buttonStyle(.appPrimary).accessibilityIdentifier("reportUser.done")
-            }.padding(AppSpacing.screenPadding).appScreenBackground().navigationBarBackButtonHidden()
+            ReportSentView(message: viewModel.alsoBlock ? "We'll review your report. \(name) has been blocked." : "We'll review your report. It's confidential.",
+                           identifierPrefix: "reportUser") { router.pop(viewModel.alsoBlock ? 2 : 1) }
         } else {
-            ScreenScaffold {
-                Text("Report \(name)").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-                if let e = viewModel.error { ErrorBanner(error: e) }
-                VStack(spacing: 0) {
-                    ForEach(ReportReason.allCases) { r in
-                        Button { viewModel.reason = r } label: {
-                            HStack { Text(r.name).foregroundStyle(AppColors.textPrimary); Spacer(); Image(systemName: viewModel.reason == r ? "largecircle.fill.circle" : "circle").foregroundStyle(AppColors.primary) }.padding(AppSpacing.md).frame(minHeight: 48)
-                        }.accessibilityAddTraits(viewModel.reason == r ? .isSelected : []).accessibilityIdentifier("reportUser.\(r.rawValue)")
-                        if r != ReportReason.allCases.last { Divider() }
-                    }
-                }.background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
-                FormTextArea(title: "Details (optional)", text: $viewModel.details, limit: 500, error: nil, identifier: "reportUser.details")
+            ReportForm(title: "Report \(name)", reason: $viewModel.reason, details: $viewModel.details, error: viewModel.error,
+                       isSubmitting: viewModel.isSubmitting, identifierPrefix: "reportUser") {
                 ToggleRow(title: "Also block \(name)", subtitle: "Removes any connection and hides you from each other.", isOn: $viewModel.alsoBlock, identifier: "reportUser.alsoBlock")
-                LoadingButton(title: "Submit report", isLoading: viewModel.isSubmitting) { Task { sent = await viewModel.send() } }.disabled(viewModel.reason == nil).accessibilityIdentifier("reportUser.submit")
-            }.navigationTitle("Report").navigationBarTitleDisplayMode(.inline)
+            } submit: { Task { sent = await viewModel.send() } }
         }
     }
 }

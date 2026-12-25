@@ -87,7 +87,7 @@ struct SavedSearchesView: View {
                 Button { router.push(.results(title: s.name, filter: s.filter)) } label: {
                     VStack(alignment: .leading) {
                         Text(s.name).foregroundStyle(AppColors.textPrimary)
-                        Text(Self.summary(s.filter)).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        Text(Self.summary(s.filter)).appCaption()
                     }
                 }
                 .swipeActions { Button("Delete", role: .destructive) { Task { await viewModel.deleteSaved(s.id) } } }

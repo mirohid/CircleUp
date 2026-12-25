@@ -57,7 +57,7 @@ struct DiscoverHomeView: View {
     private var searchBar: some View {
         Button { router.push(.search) } label: {
             HStack { Image(systemName: AppIcons.search); Text("Search activities, places, people"); Spacer() }
-                .font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+                .appBodySecondary()
                 .padding(.horizontal, AppSpacing.md).frame(minHeight: AppSpacing.inputHeight)
                 .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.pill))
                 .overlay(RoundedRectangle(cornerRadius: AppRadius.pill).stroke(AppColors.border))
@@ -68,17 +68,12 @@ struct DiscoverHomeView: View {
     private var categoryChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: AppSpacing.xs) {
-                Button { router.push(.weekendActivities) } label: {
-                    Label("This weekend", systemImage: "sun.max").font(AppTypography.subheadline.weight(.medium))
-                        .padding(.horizontal, AppSpacing.md).frame(minHeight: 44)
-                        .background(AppColors.primary, in: Capsule()).foregroundStyle(AppColors.onPrimary)
-                }.accessibilityIdentifier("discover.weekend")
+                SelectableChip(title: String(localized: "This weekend"), systemImage: "sun.max", isSelected: true) { router.push(.weekendActivities) }
+                    .accessibilityRemoveTraits(.isSelected).accessibilityIdentifier("discover.weekend")
                 ForEach(ActivityCategory.allCases.filter { $0 != .other }) { c in
-                    Button { router.push(.results(title: c.name, filter: ActivityFilter(categories: [c]))) } label: {
-                        Label(c.name, systemImage: c.symbol).font(AppTypography.subheadline.weight(.medium))
-                            .padding(.horizontal, AppSpacing.md).frame(minHeight: 44)
-                            .background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary)
-                    }
+                    SelectableChip(title: c.name, systemImage: c.symbol, isSelected: false, tinted: true) {
+                        router.push(.results(title: c.name, filter: ActivityFilter(categories: [c])))
+                    }.accessibilityIdentifier("discover.category.\(c.rawValue)")
                 }
                 Button("All") { router.push(.categories) }.font(AppTypography.subheadline.weight(.semibold)).padding(.horizontal, AppSpacing.sm)
             }
@@ -102,12 +97,7 @@ struct DiscoverHomeView: View {
 
     @ViewBuilder private func section(_ title: String, _ items: [Activity], filter: ActivityFilter) -> some View {
         if !items.isEmpty {
-            HStack {
-                Text(title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Spacer()
-                Button("See all") { router.push(.results(title: title, filter: filter)) }
-                    .font(AppTypography.subheadline.weight(.semibold))
-            }
+            SectionHeader(title: title, actionTitle: "See all") { router.push(.results(title: title, filter: filter)) }
             ForEach(items) { a in
                 ActivityCardLink(activity: a) { Task { await viewModel.toggleSave(a.id) } }
             }

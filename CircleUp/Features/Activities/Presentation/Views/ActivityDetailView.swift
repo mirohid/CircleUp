@@ -21,7 +21,7 @@ struct ActivityDetailView: View {
                         locationCard(d)
                         reviewsSection(d)
                         section("Ground rules") {
-                            ForEach(d.rules, id: \.self) { Label($0, systemImage: "checkmark.seal").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                            ForEach(d.rules, id: \.self) { Label($0, systemImage: "checkmark.seal").appSubheadSecondary() }
                         }
                     }
                     .padding(.horizontal, AppSpacing.screenPadding)
@@ -55,7 +55,7 @@ struct ActivityDetailView: View {
 
     private func header(_ d: ActivityDetail) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            Text(d.activity.title).font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
+            Text(d.activity.title).appScreenTitle()
             Label(d.dateRangeText, systemImage: "calendar").foregroundStyle(AppColors.textSecondary)
             Label(d.activity.locationName, systemImage: AppIcons.location).foregroundStyle(AppColors.textSecondary)
             Label(d.activity.priceText ?? String(localized: "Free"), systemImage: "ticket").foregroundStyle(AppColors.textSecondary)
@@ -68,10 +68,10 @@ struct ActivityDetailView: View {
             HStack(spacing: AppSpacing.sm) {
                 AvatarCircle(name: d.host.name)
                 VStack(alignment: .leading) {
-                    Text("Hosted by").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
-                    Text(d.host.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                    Text("Hosted by").appCaption()
+                    Text(d.host.name).appHeadline()
                 }
-                Spacer(); Image(systemName: "chevron.right").foregroundStyle(AppColors.textSecondary)
+                Spacer(); DisclosureChevron()
             }.appCard()
         }.buttonStyle(.plain)
     }
@@ -81,7 +81,7 @@ struct ActivityDetailView: View {
             HStack {
                 Text(ActivityCardModel(d.activity).spotsText).font(AppTypography.subheadline.weight(.semibold))
                     .foregroundStyle(d.activity.isFull ? AppColors.warning : AppColors.success)
-                if d.waitlistCount > 0 { Text("· \(d.waitlistCount) on waitlist").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                if d.waitlistCount > 0 { Text("· \(d.waitlistCount) on waitlist").appSubheadSecondary() }
                 Spacer()
                 Button("See all") { router.push(.participants(id: d.activity.id)) }.font(AppTypography.subheadline.weight(.semibold))
             }
@@ -95,7 +95,7 @@ struct ActivityDetailView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(d.exactAddress ?? d.activity.locationName).font(AppTypography.body).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.leading)
-                        Text(d.exactAddress == nil ? "Exact address is shared once you join." : "Tap for directions").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        Text(d.exactAddress == nil ? "Exact address is shared once you join." : "Tap for directions").appCaption()
                     }
                     Spacer(); Image(systemName: "map").foregroundStyle(AppColors.primary)
                 }.appCard()
@@ -106,14 +106,14 @@ struct ActivityDetailView: View {
     @ViewBuilder private func reviewsSection(_ d: ActivityDetail) -> some View {
         section("Reviews") {
             HStack {
-                if let avg = d.averageRating { StarRatingView(rating: avg); Text("\(avg, specifier: "%.1f") (\(d.reviewCount))").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
-                else { Text("No reviews yet").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                if let avg = d.averageRating { StarRatingView(rating: avg); Text("\(avg, specifier: "%.1f") (\(d.reviewCount))").appSubheadSecondary() }
+                else { Text("No reviews yet").appSubheadSecondary() }
                 Spacer()
                 Button("See all") { router.push(.reviews(id: d.activity.id)) }.font(AppTypography.subheadline.weight(.semibold))
             }
             ForEach(viewModel.reviewsPreview) { r in
                 VStack(alignment: .leading, spacing: 4) { HStack { Text(r.authorName).font(AppTypography.subheadline.weight(.semibold)); StarRatingView(rating: Double(r.rating)).font(.caption) }
-                    Text(r.text).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }.frame(maxWidth: .infinity, alignment: .leading).appCard()
+                    Text(r.text).appSubheadSecondary() }.frame(maxWidth: .infinity, alignment: .leading).appCard()
             }
             if viewModel.previewsFailed { Text("Some details couldn't be loaded.").font(AppTypography.caption).foregroundStyle(AppColors.warning) }
         }
@@ -122,7 +122,7 @@ struct ActivityDetailView: View {
     private func cancelledBanner(_ d: ActivityDetail) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("This activity was cancelled", systemImage: "xmark.circle.fill").font(AppTypography.headline).foregroundStyle(AppColors.error)
-            if let r = d.cancellationReason { Text(r).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+            if let r = d.cancellationReason { Text(r).appSubheadSecondary() }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.md)
         .background(AppColors.error.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.md))
@@ -141,7 +141,7 @@ struct ActivityDetailView: View {
     }
 
     private func section<C: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) { Text(title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary); content() }
+        VStack(alignment: .leading, spacing: AppSpacing.sm) { Text(title).appSectionTitle(); content() }
     }
 }
 
@@ -197,13 +197,13 @@ struct ActivityPreviewView: View {
         let m = ActivityCardModel(activity)
         ScreenScaffold {
             Label(m.categoryName, systemImage: m.symbol).font(AppTypography.subheadline.weight(.semibold)).foregroundStyle(AppColors.primary)
-            Text(m.title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
+            Text(m.title).appSectionTitle()
             Label(m.dateText, systemImage: "calendar"); Label([m.locationText, m.distanceText].compactMap { $0 }.joined(separator: " · "), systemImage: AppIcons.location)
             Label("Hosted by \(activity.hostName)", systemImage: "person"); Label(m.priceText, systemImage: "ticket")
-            Text(activity.summary).font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+            Text(activity.summary).appBodySecondary()
             Button("View full details", action: onOpen).buttonStyle(.appPrimary).accessibilityIdentifier("preview.open")
         }
-        .font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+        .appSubheadSecondary()
     }
 }
 
@@ -214,8 +214,8 @@ struct SavedConfirmationView: View {
     var body: some View {
         VStack(spacing: AppSpacing.md) {
             Image(systemName: "heart.circle.fill").font(.system(size: 64)).foregroundStyle(AppColors.error).accessibilityHidden(true)
-            Text("Saved!").font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-            Text("Find it any time in your saved activities.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+            Text("Saved!").appSectionTitle()
+            Text("Find it any time in your saved activities.").appBodySecondary()
             Button("View saved activities", action: onViewSaved).buttonStyle(.appPrimary)
             Button("Done") { dismiss() }.buttonStyle(.appOutline)
         }
@@ -239,11 +239,11 @@ struct DirectionsView: View {
             .onAppear { camera = .region(MKCoordinateRegion(center: c, latitudinalMeters: exact ? 1500 : 3000, longitudinalMeters: exact ? 1500 : 3000)) }
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                    Text(d.exactAddress ?? d.activity.locationName).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                    Text(d.exactAddress ?? d.activity.locationName).appHeadline()
                     if exact {
                         Button { open(in: c, name: d.activity.title) } label: { Label("Open in Maps", systemImage: "arrow.triangle.turn.up.right.diamond") }.buttonStyle(.appPrimary)
                     } else {
-                        Label("Showing the approximate area. The exact address is shared once you join.", systemImage: "lock").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        Label("Showing the approximate area. The exact address is shared once you join.", systemImage: "lock").appCaption()
                     }
                 }
                 .padding(AppSpacing.md).appGlass(in: RoundedRectangle(cornerRadius: AppRadius.xl)).padding(AppSpacing.md)
@@ -269,16 +269,19 @@ struct ActivityShareView: View {
 
     var body: some View {
         ActivityLoader(state: viewModel.detailState, retry: { Task { await viewModel.loadDetail() } }) { d in
-            let url = URL(string: "circleup://activity/\(d.activity.id)")!
+            if let url = DeepLink.activity(d.activity.id).url {
             ScreenScaffold {
-                Text(d.activity.title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Text(d.dateRangeText).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text(d.activity.title).appSectionTitle()
+                Text(d.dateRangeText).appSubheadSecondary()
                 Text(url.absoluteString).font(.system(.footnote, design: .monospaced)).padding(AppSpacing.md).frame(maxWidth: .infinity, alignment: .leading)
                     .background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md)).textSelection(.enabled)
                 ShareLink(item: url, subject: Text(d.activity.title), message: Text("Join me at \(d.activity.title) on CircleUp")) { Label("Share…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: AppSpacing.buttonHeight) }
                     .buttonStyle(.appPrimary)
                 Button { UIPasteboard.general.url = url; copied = true } label: { Label(copied ? "Copied" : "Copy link", systemImage: copied ? "checkmark" : "doc.on.doc") }.buttonStyle(.appOutline)
                 if d.isCancelled { Label("This activity was cancelled.", systemImage: AppIcons.warning).font(AppTypography.caption).foregroundStyle(AppColors.warning) }
+            }
+            } else {
+                EmptyStateView(icon: "link", title: "Can't share this activity", message: "A link couldn't be created for it.")
             }
         }
         .navigationTitle("Share").navigationBarTitleDisplayMode(.inline)
@@ -298,13 +301,13 @@ struct AttendeeProfileView: View {
         ScreenScaffold {
             VStack(spacing: AppSpacing.sm) {
                 AvatarCircle(name: participant.name, size: 96)
-                Text(participant.name).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                if participant.role == .host { Text("Host").font(AppTypography.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 3).background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary) }
+                Text(participant.name).appSectionTitle()
+                if participant.role == .host { TagPill(String(localized: "Host")) }
             }.frame(maxWidth: .infinity)
-            if !participant.bio.isEmpty { Text(participant.bio).font(AppTypography.body).foregroundStyle(AppColors.textSecondary) }
+            if !participant.bio.isEmpty { Text(participant.bio).appBodySecondary() }
             if !participant.interests.isEmpty {
-                Text("Interests").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                HStack { ForEach(participant.interests, id: \.self) { Text($0).font(AppTypography.caption).padding(.horizontal, 10).padding(.vertical, 5).background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary) } }
+                Text("Interests").appHeadline()
+                InterestChips(names: participant.interests)
             }
             if let e = chatError { ErrorBanner(error: e) }
             Button("View full profile") { router.push(.user(id: participant.id)) }.buttonStyle(.appPrimary)

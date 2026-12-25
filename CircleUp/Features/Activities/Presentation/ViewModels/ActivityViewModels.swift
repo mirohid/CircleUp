@@ -190,8 +190,11 @@ final class CancellationViewModel: ActivityScopedViewModel {
 /// ACT-013 Check-In.
 @MainActor @Observable
 final class CheckInViewModel: ActivityScopedViewModel {
-    var code = "" { didSet { code = String(code.filter(\.isNumber).prefix(4)) } }
+    static let codeLength = 4
+    var code = "" { didSet { let clean = CodeField.sanitize(code, length: Self.codeLength); if clean != code { code = clean } } }
+    var canSubmit: Bool { code.count == Self.codeLength && !isSubmitting }
     func checkIn() async -> Bool {
+        guard canSubmit else { return false }
         let c = code
         let ok: Bool? = await submit { try await useCases.checkIn(id: activityID, code: c); return true }
         if ok == true { await loadDetail() }

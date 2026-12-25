@@ -130,7 +130,7 @@ final class MyActivitiesViewModel {
     var groupedByMonth: [(month: Date, items: [MyActivity])] {
         let cal = Calendar.current
         let groups = Dictionary(grouping: visible) { cal.date(from: cal.dateComponents([.year, .month], from: $0.activity.startsAt)) ?? $0.activity.startsAt }
-        return groups.keys.sorted(by: >).map { ($0, groups[$0]!.sorted { $0.activity.startsAt > $1.activity.startsAt }) }
+        return groups.keys.sorted(by: >).map { ($0, (groups[$0] ?? []).sorted { $0.activity.startsAt > $1.activity.startsAt }) }
     }
 }
 

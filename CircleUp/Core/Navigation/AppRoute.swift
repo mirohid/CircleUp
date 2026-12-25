@@ -93,7 +93,11 @@ extension NotificationTarget {
 final class TabRouter {
     var path: [Route] = []
     func push(_ route: Route) { path.append(route) }
+    /// Safe when the stack is already empty (e.g. a deep link reset it while a request was in flight).
+    func pop(_ count: Int = 1) { path.removeLast(min(max(count, 0), path.count)) }
     func popToRoot() { path.removeAll() }
+    /// Replaces the top screen, so Back skips the one being left (confirmation → result).
+    func replaceTop(with route: Route) { pop(); push(route) }
 }
 
 /// Selected tab + one router per tab + deep-link entry point.
@@ -107,8 +111,11 @@ final class MainRouter {
         if let i = args.firstIndex(of: "-CUTab"), i + 1 < args.count, let n = Int(args[i + 1]), let t = AppTab(rawValue: n) { selectedTab = t }
     }
     #endif
-    private let routers: [AppTab: TabRouter] = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, TabRouter()) })
-    func router(for tab: AppTab) -> TabRouter { routers[tab]! }
+    private var routers: [AppTab: TabRouter] = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, TabRouter()) })
+    func router(for tab: AppTab) -> TabRouter {
+        if let r = routers[tab] { return r }
+        let r = TabRouter(); routers[tab] = r; return r
+    }
 
     func handle(_ link: DeepLink) {
         switch link {

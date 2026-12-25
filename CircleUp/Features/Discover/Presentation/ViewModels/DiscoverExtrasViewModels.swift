@@ -40,6 +40,6 @@ extension ActivityFilter {
 enum DayGrouping {
     static func group(_ items: [Activity], calendar: Calendar = .current) -> [(day: Date, items: [Activity])] {
         let groups = Dictionary(grouping: items) { calendar.startOfDay(for: $0.startsAt) }
-        return groups.keys.sorted().map { ($0, groups[$0]!.sorted { $0.startsAt < $1.startsAt }) }
+        return groups.keys.sorted().map { ($0, (groups[$0] ?? []).sorted { $0.startsAt < $1.startsAt }) }
     }
 }

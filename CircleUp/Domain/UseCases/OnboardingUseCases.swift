@@ -8,12 +8,12 @@ struct FetchInterestsUseCase: Sendable {
 struct SaveProfileUseCase: Sendable {
     let repository: OnboardingRepository
     func callAsFunction(_ profile: ProfileSetup) async throws {
-        if let m = Validators.name(profile.displayName) { throw AppError.validation(m) }
-        let u = profile.username
-        guard (3...20).contains(u.count), u.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else {
-            throw AppError.validation(String(localized: "Username must be 3–20 letters, numbers or underscores."))
-        }
-        try await repository.saveProfile(profile)
+        var p = profile
+        p.displayName = p.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        p.username = ProfileRules.normalizedUsername(p.username)
+        p.bio = p.bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let m = Validators.name(p.displayName) ?? ProfileRules.usernameError(p.username) ?? ProfileRules.bioError(p.bio) { throw AppError.validation(m) }
+        try await repository.saveProfile(p)
     }
 }
 

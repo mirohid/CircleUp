@@ -37,9 +37,9 @@ struct MyProfileView: View {
             AdaptiveHStack {
                 ProfileAvatar(name: o.profile.displayName, data: o.profile.avatarData, size: 80)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(o.profile.displayName).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                    Text("@\(o.profile.username)").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
-                    if !o.profile.city.isEmpty { Label(o.profile.city, systemImage: AppIcons.location).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                    Text(o.profile.displayName).appSectionTitle()
+                    Text("@\(o.profile.username)").appSubheadSecondary()
+                    if !o.profile.city.isEmpty { Label(o.profile.city, systemImage: AppIcons.location).appCaption() }
                 }
                 Spacer(minLength: 0)
             }
@@ -73,7 +73,7 @@ struct MyProfileView: View {
 
     private func link(_ title: LocalizedStringKey, _ icon: String, _ route: Route) -> some View {
         Button { router.push(route) } label: {
-            HStack { Label(title, systemImage: icon).foregroundStyle(AppColors.textPrimary); Spacer(); Image(systemName: "chevron.right").foregroundStyle(AppColors.textSecondary) }
+            HStack { Label(title, systemImage: icon).foregroundStyle(AppColors.textPrimary); Spacer(); DisclosureChevron() }
                 .padding(AppSpacing.md).frame(minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
@@ -109,13 +109,13 @@ struct EditProfileView: View {
                 ScreenScaffold {
                     AvatarPicker(name: viewModel.displayName, data: viewModel.avatarPreview, onPick: viewModel.pick, onRemove: viewModel.removePhoto).frame(maxWidth: .infinity)
                     if let e = viewModel.error { ErrorBanner(error: e) }
-                    AppTextField(title: "Display name", text: $viewModel.displayName, icon: "person", error: viewModel.nameError, contentType: .name, identifier: "edit.name")
+                    AppTextField(title: "Display name", text: $viewModel.displayName, icon: "person", error: viewModel.nameError, contentType: .name, identifier: "edit.name", capitalization: .words)
                     AppTextField(title: "Username", text: Binding(get: { viewModel.username }, set: { viewModel.username = $0; viewModel.usernameChanged() }), icon: "at", error: viewModel.usernameError, identifier: "edit.username")
                     FormTextArea(title: "Bio", text: $viewModel.bio, limit: ProfileRules.maxBio, error: viewModel.bioError, identifier: "edit.bio")
-                    AppTextField(title: "City", text: $viewModel.city, icon: AppIcons.location, error: viewModel.cityError, contentType: .addressCity, identifier: "edit.city")
+                    AppTextField(title: "City", text: $viewModel.city, icon: AppIcons.location, error: viewModel.cityError, contentType: .addressCity, identifier: "edit.city", capitalization: .words)
                 }
                 VStack {
-                    LoadingButton(title: "Save changes", isLoading: viewModel.isSubmitting) { Task { if await viewModel.save() { router.path.removeLast() } } }
+                    LoadingButton(title: "Save changes", isLoading: viewModel.isSubmitting) { Task { if await viewModel.save() { router.pop() } } }
                         .disabled(!viewModel.canSave).accessibilityIdentifier("edit.save")
                 }.padding(AppSpacing.screenPadding).background(.bar)
             }
@@ -133,17 +133,17 @@ struct ProfilePreviewView: View {
             ScreenScaffold {
                 Label("This is how others see your profile", systemImage: "eye").font(AppTypography.subheadline).foregroundStyle(AppColors.primary)
                     .padding(AppSpacing.sm).frame(maxWidth: .infinity, alignment: .leading).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md))
-                if let note = v.visibilityNote { Label(note, systemImage: "lock").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                if let note = v.visibilityNote { Label(note, systemImage: "lock").appCaption() }
                 VStack(spacing: AppSpacing.sm) {
                     ProfileAvatar(name: v.profile.displayName, data: v.profile.avatarData, size: 96)
-                    Text(v.profile.displayName).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                    Text("@\(v.profile.username)").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
-                    if let city = v.shownCity { Label(city, systemImage: AppIcons.location).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                    Text(v.profile.displayName).appSectionTitle()
+                    Text("@\(v.profile.username)").appSubheadSecondary()
+                    if let city = v.shownCity { Label(city, systemImage: AppIcons.location).appCaption() }
                     if !v.profile.bio.isEmpty { Text(v.profile.bio).font(AppTypography.body).multilineTextAlignment(.center).foregroundStyle(AppColors.textPrimary) }
                 }.frame(maxWidth: .infinity)
                 if v.showsHistory { StatsRow(stats: v.stats) }
                 if !viewModel.interestNames.isEmpty {
-                    VStack(alignment: .leading, spacing: AppSpacing.xs) { Text("Interests").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); InterestChips(names: viewModel.interestNames) }
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) { Text("Interests").appHeadline(); InterestChips(names: viewModel.interestNames) }
                 }
                 Button { router.push(.editProfile) } label: { Label("Edit profile", systemImage: "pencil") }.buttonStyle(.appSecondary)
                 Button { router.push(.privacySettings) } label: { Label("Privacy settings", systemImage: "hand.raised") }.buttonStyle(.appOutline)
@@ -209,11 +209,10 @@ struct MyCirclesView: View {
                     ForEach(circles) { c in
                         Button { router.push(.circle(id: c.id)) } label: {
                             HStack(spacing: AppSpacing.md) {
-                                Image(systemName: c.category.symbol).font(.title2).foregroundStyle(AppColors.primary)
-                                    .frame(width: 56, height: 56).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                                IconTile(systemName: c.category.symbol, size: 56)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.leading)
-                                    Text("\(c.memberCount) members").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                                    Text(c.name).appHeadline().multilineTextAlignment(.leading)
+                                    Text("\(c.memberCount) members").appCaption()
                                 }
                                 Spacer(minLength: 0)
                             }.appCard()
@@ -252,7 +251,7 @@ struct MyInterestsView: View {
         LoadStateContent(state: viewModel.state, emptyIcon: "sparkles", emptyTitle: "No interests available", emptyMessage: "Try again later.", retry: { Task { await viewModel.load() } }) { interests in
             VStack(spacing: 0) {
                 ScreenScaffold {
-                    Text("Choose what you enjoy. We use this to recommend activities.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                    Text("Choose what you enjoy. We use this to recommend activities.").appSubheadSecondary()
                     if let e = viewModel.error { ErrorBanner(error: e) }
                     AdaptiveGrid(minimum: 140, spacing: AppSpacing.xs) {
                         ForEach(interests) { i in
@@ -266,10 +265,10 @@ struct MyInterestsView: View {
                             }.accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("interest.\(i.id)")
                         }
                     }
-                    if let h = viewModel.hint { Text(h).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                    if let h = viewModel.hint { Text(h).appCaption() }
                 }
                 VStack {
-                    LoadingButton(title: viewModel.saved ? "Saved" : "Save interests", isLoading: viewModel.isSubmitting) { Task { if await viewModel.save() { router.path.removeLast() } } }
+                    LoadingButton(title: viewModel.saved ? "Saved" : "Save interests", isLoading: viewModel.isSubmitting) { Task { if await viewModel.save() { router.pop() } } }
                         .disabled(!viewModel.canSave).accessibilityIdentifier("interests.save")
                 }.padding(AppSpacing.screenPadding).background(.bar)
             }
@@ -284,15 +283,15 @@ struct AchievementsView: View {
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "rosette", emptyTitle: "No achievements yet", emptyMessage: "Join activities to start earning them.", retry: { Task { await viewModel.load() } }) { items in
             ScreenScaffold {
-                Text("\(viewModel.unlockedCount) of \(items.count) unlocked").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                Text("\(viewModel.unlockedCount) of \(items.count) unlocked").appHeadline()
                 AdaptiveGrid(minimum: 280) {
                     ForEach(items) { a in
                         HStack(spacing: AppSpacing.md) {
                             Image(systemName: a.isUnlocked ? a.symbol : "lock.fill").font(.title2).foregroundStyle(a.isUnlocked ? AppColors.onPrimary : AppColors.textSecondary)
                                 .frame(width: 52, height: 52).background(a.isUnlocked ? AppColors.primary : AppColors.border, in: Circle()).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(a.title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                Text(a.detail).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                                Text(a.title).appHeadline()
+                                Text(a.detail).appCaption()
                                 ProgressView(value: a.fraction).tint(a.isUnlocked ? AppColors.success : AppColors.primary)
                                 Text(a.isUnlocked ? "Unlocked" : "\(a.progress) of \(a.target)").font(AppTypography.caption).foregroundStyle(a.isUnlocked ? AppColors.success : AppColors.textSecondary)
                             }
@@ -318,20 +317,20 @@ struct AccountInfoView: View {
                     row("Member since", a.joinedAt.formatted(.dateTime.month(.wide).day().year())); Divider()
                     row("Sign-in method", a.signInMethod); Divider()
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) { Text("Account ID").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary); Text(a.userID).font(AppTypography.subheadline.monospaced()).foregroundStyle(AppColors.textPrimary).lineLimit(1).truncationMode(.middle) }
+                        VStack(alignment: .leading, spacing: 2) { Text("Account ID").appCaption(); Text(a.userID).font(AppTypography.subheadline.monospaced()).foregroundStyle(AppColors.textPrimary).lineLimit(1).truncationMode(.middle) }
                         Spacer()
                         Button { UIPasteboard.general.string = a.userID; copied = true } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }.accessibilityLabel("Copy account ID")
                     }.padding(AppSpacing.md).frame(minHeight: 56)
-                }.background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                }.appGroupedCard()
                 Button { router.push(.security) } label: { Label("Security", systemImage: "lock.shield") }.buttonStyle(.appSecondary)
-                Text("Your email is used to sign in and for account notices. It isn't shown on your public profile.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("Your email is used to sign in and for account notices. It isn't shown on your public profile.").appCaption()
             }
         }
         .appScreenBackground().navigationTitle("Account").navigationBarTitleDisplayMode(.inline).task { await viewModel.load() }
     }
     private func row(_ k: LocalizedStringKey, _ v: String, trailing: AnyView? = nil) -> some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) { Text(k).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary); Text(v).font(AppTypography.body).foregroundStyle(AppColors.textPrimary) }
+            VStack(alignment: .leading, spacing: 2) { Text(k).appCaption(); Text(v).font(AppTypography.body).foregroundStyle(AppColors.textPrimary) }
             Spacer(); if let trailing { trailing }
         }.padding(AppSpacing.md).frame(minHeight: 56).accessibilityElement(children: .combine)
     }

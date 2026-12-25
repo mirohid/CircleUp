@@ -45,12 +45,11 @@ struct CirclesRootView: View {
                     ForEach(viewModel.visible) { c in
                         Button { router.push(.circle(id: c.id)) } label: {
                             HStack(spacing: AppSpacing.md) {
-                                Image(systemName: c.category.symbol).font(.title2).foregroundStyle(AppColors.primary)
-                                    .frame(width: 56, height: 56).background(AppColors.primaryLight, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                                IconTile(systemName: c.category.symbol, size: 56)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                    Text(c.summary).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).lineLimit(1)
-                                    Text("\(c.memberCount) members").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                                    Text(c.name).appHeadline()
+                                    Text(c.summary).appSubheadSecondary().lineLimit(1)
+                                    Text("\(c.memberCount) members").appCaption()
                                 }
                                 Spacer(minLength: 0)
                             }.appCard()

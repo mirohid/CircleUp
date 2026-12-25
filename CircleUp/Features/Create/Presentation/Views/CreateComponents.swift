@@ -34,63 +34,20 @@ struct CoverPhotoPicker: View {
     }
 }
 
-struct FieldErrorText: View {
-    let message: String?
-    var body: some View { if let message { Text(message).font(AppTypography.caption).foregroundStyle(AppColors.error) } }
-}
-
-struct FormTextArea: View {
-    let title: LocalizedStringKey
-    @Binding var text: String
-    var limit: Int
-    var error: String?
-    var identifier: String = ""
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-            Text(title).font(AppTypography.subheadline.weight(.medium)).foregroundStyle(AppColors.textPrimary)
-            TextField(title, text: $text, axis: .vertical).lineLimit(3...8).padding(AppSpacing.sm)
-                .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md))
-                .overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(error == nil ? AppColors.border : AppColors.error))
-                .accessibilityIdentifier(identifier)
-            HStack { FieldErrorText(message: error); Spacer()
-                Text("\(text.count)/\(limit)").font(AppTypography.caption).foregroundStyle(text.count > limit ? AppColors.error : AppColors.textSecondary) }
-        }
-    }
-}
-
 struct CategoryPicker: View {
     @Binding var selection: ActivityCategory
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            Text("Category").font(AppTypography.subheadline.weight(.medium)).foregroundStyle(AppColors.textPrimary)
+            Text("Category").appFieldLabel()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(ActivityCategory.allCases) { c in
-                        let on = selection == c
-                        Button { selection = c } label: {
-                            Label(c.name, systemImage: c.symbol).font(AppTypography.subheadline).padding(.horizontal, AppSpacing.md).frame(minHeight: 44)
-                                .background(on ? AppColors.primary : AppColors.card, in: Capsule()).foregroundStyle(on ? AppColors.onPrimary : AppColors.textPrimary)
-                                .overlay(Capsule().stroke(on ? .clear : AppColors.border))
-                        }.accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("category.\(c.rawValue)")
+                        SelectableChip(title: c.name, systemImage: c.symbol, isSelected: selection == c) { selection = c }
+                            .accessibilityIdentifier("category.\(c.rawValue)")
                     }
                 }
             }
         }
-    }
-}
-
-struct ToggleRow: View {
-    let title: LocalizedStringKey
-    var subtitle: LocalizedStringKey? = nil
-    @Binding var isOn: Bool
-    var identifier: String = ""
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(AppTypography.body).foregroundStyle(AppColors.textPrimary)
-                if let subtitle { Text(subtitle).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
-            }
-        }.tint(AppColors.primary).accessibilityIdentifier(identifier)
     }
 }
 

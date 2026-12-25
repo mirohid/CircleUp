@@ -19,18 +19,18 @@ struct MessageRequestsView: View {
         LoadStateContent(state: viewModel.state, emptyIcon: "envelope.open", emptyTitle: "No message requests", emptyMessage: "Messages from people you're not connected with show up here first.", retry: { Task { await viewModel.load() } }) { list in
             ScrollView {
                 LazyVStack(spacing: AppSpacing.md) {
-                    Text("They won't know you've seen their message until you accept.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("They won't know you've seen their message until you accept.").appCaption().frame(maxWidth: .infinity, alignment: .leading)
                     if let e = viewModel.error { ErrorBanner(error: e) }
                     ForEach(list) { c in
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             Button { if let p = c.peerID { router.push(.user(id: p)) } } label: {
                                 HStack { AvatarCircle(name: c.title, size: 48)
-                                    VStack(alignment: .leading) { Text(c.title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); c.lastMessageAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }; Spacer() }
+                                    VStack(alignment: .leading) { Text(c.title).appHeadline(); c.lastMessageAt.relativeText.appCaption() }; Spacer() }
                             }.buttonStyle(.plain)
-                            Text(c.lastMessage).font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
+                            Text(c.lastMessage).appBodySecondary()
                             AdaptiveRow {
                                 Button("Decline") { Task { _ = await viewModel.respond(c, accept: false) } }.buttonStyle(.appOutline)
-                                Button("Accept") { Task { if await viewModel.respond(c, accept: true) { router.path.removeLast(); router.push(.conversation(id: c.id)) } } }.buttonStyle(.appPrimary).accessibilityIdentifier("request.accept.\(c.id)")
+                                Button("Accept") { Task { if await viewModel.respond(c, accept: true) { router.replaceTop(with: .conversation(id: c.id)) } } }.buttonStyle(.appPrimary).accessibilityIdentifier("request.accept.\(c.id)")
                             }.disabled(viewModel.isSubmitting)
                             Button("Block", role: .destructive) { blocking = c }.font(AppTypography.subheadline)
                         }.appCard()
@@ -66,7 +66,7 @@ struct ConversationDetailsView: View {
                             HStack { Label(d.conversation.notifications.isMuted() ? "Unmute" : "Mute notifications", systemImage: d.conversation.notifications.isMuted() ? "bell" : "bell.slash").foregroundStyle(AppColors.textPrimary); Spacer() }.frame(minHeight: 48)
                         }
                     }
-                }.padding(.horizontal, AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                }.padding(.horizontal, AppSpacing.md).appGroupedCard()
                 if d.conversation.isGroup {
                     if d.amAdmin {
                         Button { router.push(.addGroupMembers(id: viewModel.conversationID)) } label: { Label("Add people", systemImage: "person.badge.plus") }.buttonStyle(.appSecondary)
@@ -85,7 +85,7 @@ struct ConversationDetailsView: View {
 
     @ViewBuilder private func header(_ d: ConversationDetail) -> some View {
         VStack(spacing: AppSpacing.sm) {
-            if d.conversation.isGroup { Image(systemName: "person.3.fill").font(.largeTitle).foregroundStyle(AppColors.primary).frame(width: 88, height: 88).background(AppColors.primaryLight, in: Circle()) }
+            if d.conversation.isGroup { IconTile(systemName: "person.3.fill", size: 88, circular: true) }
             else { AvatarCircle(name: d.conversation.title, size: 88) }
             if d.conversation.isGroup && d.amAdmin {
                 HStack {
@@ -93,8 +93,8 @@ struct ConversationDetailsView: View {
                     if viewModel.newName.trimmingCharacters(in: .whitespacesAndNewlines) != d.conversation.title, viewModel.nameError == nil { Button("Save") { Task { await viewModel.rename() } } }
                 }
                 FieldErrorText(message: viewModel.nameError)
-            } else { Text(d.conversation.title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary) }
-            if d.conversation.isGroup { Text("Created \(d.createdAt.formatted(.dateTime.month().day().year()))").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+            } else { Text(d.conversation.title).appSectionTitle() }
+            if d.conversation.isGroup { Text("Created \(d.createdAt.formatted(.dateTime.month().day().year()))").appCaption() }
         }.frame(maxWidth: .infinity)
     }
 }
@@ -106,17 +106,17 @@ struct GroupMembersView: View {
     @State private var removing: ChatMember?
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "person.2", emptyTitle: "No members", emptyMessage: "", retry: { Task { await viewModel.load() } }) { d in
-            List {
+            AppList {
                 if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                 ForEach(d.members.sorted { ($0.isAdmin ? 1 : 0, $1.name) > ($1.isAdmin ? 1 : 0, $0.name) }) { m in
                     Button { if !m.isMe { router.push(.user(id: m.id)) } } label: {
                         HStack(spacing: AppSpacing.sm) { AvatarCircle(name: m.name, size: 44)
                             Text(m.isMe ? "\(m.name) (you)" : m.name).foregroundStyle(AppColors.textPrimary); Spacer()
-                            if m.isAdmin { Text("Admin").font(AppTypography.caption.weight(.semibold)).foregroundStyle(AppColors.primary).padding(.horizontal, 8).padding(.vertical, 2).background(AppColors.primaryLight, in: Capsule()) } }.frame(minHeight: 48)
+                            if m.isAdmin { TagPill(String(localized: "Admin")) } }.frame(minHeight: 48)
                     }
                     .swipeActions { if d.amAdmin && !m.isMe { Button("Remove", role: .destructive) { removing = m } } }
                 }
-            }.listStyle(.plain)
+            }
         }
         .appScreenBackground().navigationTitle("Members").navigationBarTitleDisplayMode(.inline).onAppear { Task { await viewModel.load() } }
         .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
@@ -132,17 +132,17 @@ struct ContactList: View {
     var onTap: ((PersonSummary) -> Void)? = nil
     var body: some View {
         LoadStateContent(state: picker.state, emptyIcon: "person.2", emptyTitle: "No contacts", emptyMessage: "Connect with people to message them or add them to groups.", retry: { Task { await picker.load() } }) { people in
-            List(people) { p in
+            AppList(people) { p in
                 Button { if multiSelect { picker.toggle(p) } else { onTap?(p) } } label: {
                     HStack(spacing: AppSpacing.sm) {
                         AvatarCircle(name: p.name, size: 44)
-                        VStack(alignment: .leading) { Text(p.name).foregroundStyle(AppColors.textPrimary); Text(p.city).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                        VStack(alignment: .leading) { Text(p.name).foregroundStyle(AppColors.textPrimary); Text(p.city).appCaption() }
                         Spacer()
                         if multiSelect { Image(systemName: picker.selected.contains(p.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(AppColors.primary) }
                     }.frame(minHeight: 48)
                 }.accessibilityAddTraits(picker.selected.contains(p.id) ? .isSelected : []).accessibilityIdentifier("contact.\(p.id)")
                 .listRowBackground(AppColors.background)
-            }.listStyle(.plain).scrollContentBackground(.hidden)
+            }
         }
         .searchable(text: $picker.query, prompt: "Search contacts")
         .onAppear { Task { await picker.load() } }
@@ -161,7 +161,7 @@ struct NewConversationView: View {
             }.padding(.horizontal, AppSpacing.screenPadding)
             if let e = viewModel.error { ErrorBanner(error: e).padding(.horizontal, AppSpacing.screenPadding) }
             ContactList(picker: viewModel, multiSelect: false) { p in
-                Task { if let id = await viewModel.openDirect(p) { router.path.removeLast(); router.push(.conversation(id: id)) } }
+                Task { if let id = await viewModel.openDirect(p) { router.replaceTop(with: .conversation(id: id)) } }
             }
         }
         .appScreenBackground().navigationTitle("New message").navigationBarTitleDisplayMode(.inline)
@@ -176,12 +176,12 @@ struct GroupCreationView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 AppTextField(title: "Group name", text: $viewModel.name, icon: "person.3", error: viewModel.nameError, identifier: "group.name")
-                Text("Choose at least 2 people (\(viewModel.picker.selected.count) selected)").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("Choose at least 2 people (\(viewModel.picker.selected.count) selected)").appCaption()
                 if let e = viewModel.error { ErrorBanner(error: e) }
             }.padding(AppSpacing.screenPadding)
             ContactList(picker: viewModel.picker, multiSelect: true)
             LoadingButton(title: "Create group", isLoading: viewModel.isSubmitting) {
-                Task { if let id = await viewModel.create() { router.path.removeLast(); router.push(.conversation(id: id)) } }
+                Task { if let id = await viewModel.create() { router.replaceTop(with: .conversation(id: id)) } }
             }.disabled(!viewModel.canCreate).padding(AppSpacing.screenPadding).background(.bar).accessibilityIdentifier("group.create")
         }
         .appScreenBackground().navigationTitle("New group").navigationBarTitleDisplayMode(.inline)
@@ -197,7 +197,7 @@ struct AddMembersView: View {
             if let e = viewModel.error { ErrorBanner(error: e).padding(AppSpacing.screenPadding) }
             ContactList(picker: viewModel.picker, multiSelect: true)
             LoadingButton(title: viewModel.picker.selected.isEmpty ? "Select people" : "Add \(viewModel.picker.selected.count) people", isLoading: viewModel.isSubmitting) {
-                Task { if await viewModel.add() { router.path.removeLast() } }
+                Task { if await viewModel.add() { router.pop() } }
             }.disabled(viewModel.picker.selected.isEmpty).padding(AppSpacing.screenPadding).background(.bar).accessibilityIdentifier("addMembers.add")
         }
         .appScreenBackground().navigationTitle("Add people").navigationBarTitleDisplayMode(.inline)
@@ -212,14 +212,14 @@ struct ChatSearchView: View {
         Group {
             if case .idle = viewModel.state { EmptyStateView(icon: AppIcons.search, title: "Search messages", message: "Type at least 2 characters to search your conversations.") }
             else { LoadStateContent(state: viewModel.state, emptyIcon: AppIcons.search, emptyTitle: "No matches", emptyMessage: "Try different words.", retry: { Task { await viewModel.run() } }) { hits in
-                List(hits) { h in
+                AppList(hits) { h in
                     Button { router.push(.conversation(id: h.message.conversationID)) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack { Text(h.conversationTitle).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); Spacer(); h.message.sentAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
-                            Text("\(h.message.senderID == "me" ? "You" : h.message.senderName): \(h.message.text)").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).lineLimit(2)
+                            HStack { Text(h.conversationTitle).appHeadline(); Spacer(); h.message.sentAt.relativeText.appCaption() }
+                            Text("\(h.message.senderID == "me" ? "You" : h.message.senderName): \(h.message.text)").appSubheadSecondary().lineLimit(2)
                         }.frame(minHeight: 48)
                     }
-                }.listStyle(.plain)
+                }
             } }
         }
         .appScreenBackground().navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
@@ -260,7 +260,7 @@ struct MediaViewerView: View {
                 ForEach(items) { m in
                     VStack(spacing: AppSpacing.sm) {
                         if let a = m.attachment { ChatImageView(attachment: a).scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Photo from \(m.senderName)") }
-                        VStack { Text(m.senderName).font(AppTypography.headline); Text(m.sentAt, format: .dateTime.month().day().hour().minute()).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        VStack { Text(m.senderName).font(AppTypography.headline); Text(m.sentAt, format: .dateTime.month().day().hour().minute()).appCaption()
                             if !m.text.isEmpty { Text(m.text).font(AppTypography.subheadline) } }.padding()
                     }.tag(m.id)
                 }
@@ -293,7 +293,7 @@ struct MessageDetailsView: View {
         .appScreenBackground().navigationTitle("Message details").navigationBarTitleDisplayMode(.inline).onAppear { Task { await viewModel.load() } }
     }
     private func row(_ k: LocalizedStringKey, _ v: String) -> some View {
-        HStack(alignment: .top) { Text(k).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).frame(width: 80, alignment: .leading); Text(v).font(AppTypography.subheadline).foregroundStyle(AppColors.textPrimary); Spacer() }
+        HStack(alignment: .top) { Text(k).appSubheadSecondary().frame(width: 80, alignment: .leading); Text(v).font(AppTypography.subheadline).foregroundStyle(AppColors.textPrimary); Spacer() }
     }
 }
 
@@ -304,14 +304,14 @@ struct GroupNotificationSettingsView: View {
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "bell", emptyTitle: "Unavailable", emptyMessage: "", retry: { Task { await viewModel.load() } }) { d in
             ScreenScaffold {
-                Text("Notifications for \(d.conversation.title)").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                Text("Notifications for \(d.conversation.title)").appHeadline()
                 if let e = viewModel.error { ErrorBanner(error: e) }
                 VStack(spacing: 0) {
                     option("All messages", selected: !d.conversation.notifications.isMuted(), id: "all") { .all }; Divider()
                     option("Mute for 8 hours", selected: { if case .mutedUntil = d.conversation.notifications { d.conversation.notifications.isMuted() } else { false } }(), id: "8h") { .mutedUntil(Date().addingTimeInterval(8 * 3600)) }; Divider()
                     option("Mute until I turn it back on", selected: d.conversation.notifications == .mutedForever, id: "forever") { .mutedForever }
-                }.background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
-                Text("Muted chats still receive messages; you just won't be notified.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                }.appGroupedCard()
+                Text("Muted chats still receive messages; you just won't be notified.").appCaption()
             }
         }
         .appScreenBackground().navigationTitle("Notifications").navigationBarTitleDisplayMode(.inline).onAppear { Task { await viewModel.load() } }
@@ -329,16 +329,13 @@ struct LeaveGroupView: View {
     @State var viewModel: ConversationDetailsViewModel
     let name: String
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 56)).foregroundStyle(AppColors.error).accessibilityHidden(true)
-            Text("Leave \(name)?").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.center)
-            Text("You'll stop receiving messages and won't see the history. Someone will need to add you back to rejoin.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
+        StatusScreen(icon: "rectangle.portrait.and.arrow.right", tint: AppColors.error, title: "Leave \(name)?",
+                     message: "You'll stop receiving messages and won't see the history. Someone will need to add you back to rejoin.", prominent: true, iconSize: 56) {
             if let e = viewModel.error { ErrorBanner(error: e) }
-            Spacer()
+        } actions: {
             LoadingButton(title: "Leave group", isLoading: viewModel.isSubmitting) { Task { if await viewModel.leave() { router.popToRoot() } } }.accessibilityIdentifier("leaveGroup.confirm")
-            Button("Stay") { router.path.removeLast() }.buttonStyle(.appOutline)
-        }.padding(AppSpacing.screenPadding).appScreenBackground().navigationTitle("Leave group").navigationBarTitleDisplayMode(.inline)
+            Button("Stay") { router.pop() }.buttonStyle(.appOutline)
+        }.navigationTitle("Leave group").navigationBarTitleDisplayMode(.inline)
     }
 }
 

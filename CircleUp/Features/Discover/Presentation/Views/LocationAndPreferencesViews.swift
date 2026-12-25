@@ -19,7 +19,7 @@ struct LocationSelectorView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Use current location").font(AppTypography.headline).foregroundStyle(AppColors.primary)
                                     Text(current.isCurrentLocation ? current.name : String(localized: "Only your approximate area is used"))
-                                        .font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                                        .appCaption()
                                 }
                                 Spacer(minLength: 0)
                                 if viewModel.isLocating { ProgressView() } else if current.isCurrentLocation { Image(systemName: "checkmark").foregroundStyle(AppColors.primary) }
@@ -39,7 +39,7 @@ struct LocationSelectorView: View {
                     case .empty:
                         VStack(alignment: .leading, spacing: 2) {
                             Text("No places found").foregroundStyle(AppColors.textPrimary)
-                            Text("Check the spelling or try a nearby city.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                            Text("Check the spelling or try a nearby city.").appCaption()
                         }
                     case .loaded(let places):
                         ForEach(places) { p in
@@ -99,7 +99,7 @@ struct DiscoveryPreferencesView: View {
         Form {
             Section("Search radius") {
                 Slider(value: $viewModel.preferences.radiusKm, in: 1...100, step: 1) { Text("Radius") }
-                Text("Show activities within \(Int(viewModel.preferences.radiusKm)) km").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("Show activities within \(Int(viewModel.preferences.radiusKm)) km").appCaption()
             }
             Section("Favourite categories") {
                 ForEach(ActivityCategory.allCases.filter { $0 != .other }) { c in

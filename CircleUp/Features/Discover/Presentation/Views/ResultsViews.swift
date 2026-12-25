@@ -22,15 +22,15 @@ struct ActivityResultsView: View {
             .padding(AppSpacing.screenPadding).readableWidth()
         }
         .appScreenBackground()
-        .refreshable { await viewModel.load() }
+        .refreshable { await viewModel.refresh() }
         .navigationTitle(viewModel.title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { router.push(.nearbyMap(filter: viewModel.filter)) } label: { Image(systemName: "map") }.accessibilityLabel("Map view")
                 Button { showFilters = true } label: {
-                    Image(systemName: viewModel.filter.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Image(systemName: viewModel.activeFilterCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
-                .accessibilityLabel("Filters").accessibilityValue("\(viewModel.filter.activeCount) active")
+                .accessibilityLabel("Filters").accessibilityValue("\(viewModel.activeFilterCount) active")
                 .accessibilityIdentifier("results.filters")
             }
         }
@@ -63,20 +63,15 @@ struct ActivityResultsView: View {
         case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }
         case .empty:
             EmptyStateView(icon: AppIcons.search, title: "No activities found", message: "Try removing filters or widening the distance.",
-                           actionTitle: viewModel.filter.activeCount > 0 ? "Clear filters" : nil) {
-                var f = viewModel.filter; f.categories = []; f.dateRange = .anytime; f.freeOnly = false; f.maxDistanceKm = 25
-                Task { await viewModel.apply(f) }
+                           actionTitle: viewModel.activeFilterCount > 0 ? "Clear filters" : nil) {
+                Task { await viewModel.clearFilters() }
             }
         case .loaded(let items):
             ForEach(items) { a in
                 ActivityCardLink(activity: a) { Task { await viewModel.toggleSave(a.id) } }
                 .task { await viewModel.loadMoreIfNeeded(current: a) }
             }
-            if viewModel.isLoadingMore { ProgressView().padding() }
-            if viewModel.loadMoreFailed {
-                Button("Couldn't load more. Tap to retry") { if let last = items.last { Task { await viewModel.loadMoreIfNeeded(current: last) } } }
-                    .font(AppTypography.subheadline)
-            }
+            LoadMoreFooter(isLoading: viewModel.isLoadingMore, failed: viewModel.loadMoreFailed) { Task { await viewModel.retryLoadMore() } }
         }
     }
 
@@ -110,7 +105,7 @@ struct ActivityFiltersView: View {
                 }
                 Section("Distance") {
                     Slider(value: $filter.maxDistanceKm, in: 1...100, step: 1) { Text("Distance") }
-                    Text("Within \(Int(filter.maxDistanceKm)) km").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    Text("Within \(Int(filter.maxDistanceKm)) km").appCaption()
                 }
                 Section { Toggle("Free activities only", isOn: $filter.freeOnly) }
             }

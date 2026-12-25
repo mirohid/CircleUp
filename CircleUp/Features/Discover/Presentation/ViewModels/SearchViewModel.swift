@@ -21,9 +21,13 @@ final class SearchViewModel {
     /// Debounced suggestions; cancelled automatically by `.task(id: query)`.
     func updateSuggestions() async {
         guard isTyping else { suggestions = []; return }
+        let asked = query
         try? await Task.sleep(for: .milliseconds(250))
         if Task.isCancelled { return }
-        do { suggestions = try await suggest(prefix: query) } catch { suggestions = [] }
+        let found = (try? await suggest(prefix: asked)) ?? []
+        // The person may have typed more while this was in flight; never show answers to an older question.
+        guard !Task.isCancelled, asked == query else { return }
+        suggestions = found
     }
 
     func removeRecent(_ q: String) async { await history.remove(q); await loadHistory() }
@@ -56,8 +60,13 @@ final class LocationSelectorViewModel {
         results = .loading
         try? await Task.sleep(for: .milliseconds(250))
         if Task.isCancelled { return }
-        do { let r = try await places.search(q); results = r.isEmpty ? .empty : .loaded(r) } catch {
-            let e = AppError.from(error); if e != .cancelled { results = .failed(e) }
+        do {
+            let r = try await places.search(q)
+            guard !Task.isCancelled, q == query.trimmingCharacters(in: .whitespaces) else { return }      // superseded by newer typing
+            results = r.isEmpty ? .empty : .loaded(r)
+        } catch {
+            let e = AppError.from(error)
+            if e != .cancelled, !Task.isCancelled, q == query.trimmingCharacters(in: .whitespaces) { results = .failed(e) }
         }
     }
 

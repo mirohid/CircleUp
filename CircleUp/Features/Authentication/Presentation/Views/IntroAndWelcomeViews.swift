@@ -5,8 +5,8 @@ struct SplashView: View {
     var body: some View {
         VStack(spacing: AppSpacing.md) {
             BrandMark(size: 112)
-            Text("CircleUp").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-            Text("Find Your People. Make Things Happen.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+            Text("CircleUp").appScreenTitle()
+            Text("Find Your People. Make Things Happen.").appSubheadSecondary()
             ProgressView().padding(.top, AppSpacing.lg)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -31,10 +31,9 @@ struct IntroView: View {
             TabView(selection: $page) {
                 ForEach(pages.indices, id: \.self) { i in
                     VStack(spacing: AppSpacing.lg) {
-                        Image(systemName: pages[i].icon).font(.system(size: 72)).foregroundStyle(AppColors.primary)
-                            .frame(width: 160, height: 160).background(AppColors.primaryLight, in: Circle()).accessibilityHidden(true)
-                        Text(pages[i].title).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                        Text(pages[i].text).font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
+                        HeroIcon(systemName: pages[i].icon, diameter: 160)
+                        Text(pages[i].title).appSectionTitle()
+                        Text(pages[i].text).appBodySecondary().multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, AppSpacing.md).tag(i)
                 }
@@ -48,8 +47,9 @@ struct IntroView: View {
         .padding(AppSpacing.screenPadding)
         .appScreenBackground()
         .onAppear {
-            UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(hex: 0x7655D9)
-            UIPageControl.appearance().pageIndicatorTintColor = UIColor(hex: 0x7655D9).withAlphaComponent(0.25)
+            // Brand colours resolve per trait collection, so the dots follow light/dark mode.
+            UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(AppColors.primary)
+            UIPageControl.appearance().pageIndicatorTintColor = UIColor(AppColors.primary).withAlphaComponent(0.25)
         }
     }
 }

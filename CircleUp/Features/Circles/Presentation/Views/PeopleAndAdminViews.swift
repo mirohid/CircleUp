@@ -8,21 +8,21 @@ struct CircleMembersView: View {
 
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "person.2", emptyTitle: "No members", emptyMessage: "Members will appear here.", retry: { Task { await viewModel.load(force: true) } }) { _ in
-            List {
+            AppList {
                 if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                 ForEach(viewModel.visible) { m in
                     Button { router.push(.memberProfile(circleID: viewModel.circleID, member: m, status: viewModel.myStatus)) } label: {
                         HStack(spacing: AppSpacing.sm) {
                             AvatarCircle(name: m.name, size: 44)
-                            VStack(alignment: .leading) { Text(m.isCurrentUser ? "\(m.name) (you)" : m.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                                Text("Joined \(m.joinedAt.formatted(.dateTime.month().year()))").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                            VStack(alignment: .leading) { Text(m.isCurrentUser ? "\(m.name) (you)" : m.name).appHeadline()
+                                Text("Joined \(m.joinedAt.formatted(.dateTime.month().year()))").appCaption() }
                             Spacer(); RoleBadge(role: m.role)
                         }.frame(minHeight: 48)
                     }
                     .swipeActions { if viewModel.canRemove(m) { Button("Remove", role: .destructive) { pendingRemoval = m } } }
                     .onAppear { if m.id == viewModel.visible.last?.id { Task { await viewModel.loadMore() } } }
                 }
-            }.listStyle(.plain)
+            }
         }
         .appScreenBackground().navigationTitle("Members").navigationBarTitleDisplayMode(.inline)
         .searchable(text: $viewModel.query, prompt: "Search members")
@@ -44,19 +44,19 @@ struct MemberProfileView: View {
         ScreenScaffold {
             VStack(spacing: AppSpacing.sm) {
                 AvatarCircle(name: member.name, size: 96)
-                Text(member.name).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
+                Text(member.name).appSectionTitle()
                 RoleBadge(role: member.role)
-                Text("Member since \(member.joinedAt.formatted(.dateTime.month(.wide).year()))").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("Member since \(member.joinedAt.formatted(.dateTime.month(.wide).year()))").appCaption()
             }.frame(maxWidth: .infinity)
             if let e = viewModel.error { ErrorBanner(error: e) }
-            if !member.bio.isEmpty { Text(member.bio).font(AppTypography.body).foregroundStyle(AppColors.textSecondary) }
+            if !member.bio.isEmpty { Text(member.bio).appBodySecondary() }
             if !member.interests.isEmpty {
-                HStack { ForEach(member.interests, id: \.self) { Text($0).font(AppTypography.caption).padding(.horizontal, 10).padding(.vertical, 4).background(AppColors.primaryLight, in: Capsule()).foregroundStyle(AppColors.primary) } }
+                InterestChips(names: member.interests)
             }
             if !member.isCurrentUser {
                 if viewModel.canChangeRole(member) {
                     Menu {
-                        ForEach([CircleRole.member, .moderator, .admin], id: \.self) { r in Button(r.name) { Task { await viewModel.setRole(member, r); router.path.removeLast() } } }
+                        ForEach([CircleRole.member, .moderator, .admin], id: \.self) { r in Button(r.name) { Task { if await viewModel.setRole(member, r) { router.pop() } } } }
                     } label: { Label("Change role", systemImage: "person.badge.key").frame(maxWidth: .infinity, minHeight: AppSpacing.buttonHeight) }.buttonStyle(.appSecondary)
                 }
                 Button { router.push(.user(id: member.id)) } label: { Label("View profile", systemImage: "person.crop.circle") }.buttonStyle(.appSecondary).accessibilityIdentifier("member.viewProfile")
@@ -66,7 +66,7 @@ struct MemberProfileView: View {
         }
         .navigationTitle("Member").navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Remove \(member.name)?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove from Circle", role: .destructive) { Task { await viewModel.remove(member); router.path.removeLast() } }
+            Button("Remove from Circle", role: .destructive) { Task { if await viewModel.remove(member) { router.pop() } } }
         }
     }
 }
@@ -80,16 +80,16 @@ struct InviteMembersView: View {
     var body: some View {
         VStack(spacing: 0) {
             LoadStateContent(state: viewModel.state, emptyIcon: "person.badge.plus", emptyTitle: "No one to invite", emptyMessage: "Try a different name.", retry: { Task { await viewModel.load() } }) { people in
-                List(people) { p in
+                AppList(people) { p in
                     Button { viewModel.toggle(p) } label: {
                         HStack(spacing: AppSpacing.sm) {
                             AvatarCircle(name: p.name, size: 40)
-                            VStack(alignment: .leading) { Text(p.name).foregroundStyle(AppColors.textPrimary); if p.mutuals > 0 { Text("\(p.mutuals) mutual connections").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) } }
+                            VStack(alignment: .leading) { Text(p.name).foregroundStyle(AppColors.textPrimary); if p.mutuals > 0 { Text("\(p.mutuals) mutual connections").appCaption() } }
                             Spacer()
                             Image(systemName: viewModel.selected.contains(p.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(AppColors.primary)
                         }.frame(minHeight: 48)
                     }.accessibilityAddTraits(viewModel.selected.contains(p.id) ? .isSelected : []).accessibilityIdentifier("invite.\(p.id)")
-                }.listStyle(.plain)
+                }
             }
             VStack(spacing: AppSpacing.xs) {
                 if let e = viewModel.error { ErrorBanner(error: e) }
@@ -100,7 +100,7 @@ struct InviteMembersView: View {
         .appScreenBackground().navigationTitle("Invite people").navigationBarTitleDisplayMode(.inline)
         .searchable(text: $viewModel.query, prompt: "Search people")
         .onAppear { Task { await viewModel.load() } }
-        .alert("Invitations sent", isPresented: $sent) { Button("OK") { router.path.removeLast() } } message: { Text("They'll get a notification to join.") }
+        .alert("Invitations sent", isPresented: $sent) { Button("OK") { router.pop() } } message: { Text("They'll get a notification to join.") }
     }
 }
 
@@ -130,8 +130,8 @@ struct CircleModerationView: View {
                             HStack { Label(r.reason.name, systemImage: "flag.fill").font(AppTypography.subheadline.weight(.semibold)).foregroundStyle(AppColors.error); Spacer()
                                 if r.status == .resolved { Text("Resolved").font(AppTypography.caption).foregroundStyle(AppColors.success) } }
                             Text("“\(r.preview)”").font(AppTypography.body).foregroundStyle(AppColors.textPrimary)
-                            if !r.details.isEmpty { Text(r.details).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
-                            HStack(spacing: 4) { Text("Reported by \(r.reporterName)"); r.createdAt.relativeText }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                            if !r.details.isEmpty { Text(r.details).appCaption() }
+                            HStack(spacing: 4) { Text("Reported by \(r.reporterName)"); r.createdAt.relativeText }.appCaption()
                             if r.status == .open {
                                 AdaptiveRow { Button("Dismiss") { Task { await viewModel.resolve(r, hide: false) } }.buttonStyle(.appOutline)
                                     if case .member = r.target {} else { Button("Hide content") { Task { await viewModel.resolve(r, hide: true) } }.buttonStyle(.appPrimary) } }.disabled(viewModel.isSubmitting)
@@ -145,13 +145,13 @@ struct CircleModerationView: View {
 
     private var logList: some View {
         LoadStateContent(state: viewModel.log, emptyIcon: "list.bullet.rectangle", emptyTitle: "No moderation actions yet", emptyMessage: "Actions taken by moderators are recorded here.", retry: { Task { await viewModel.load() } }) { entries in
-            List(entries) { e in
+            AppList(entries) { e in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.action.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
-                    Text(e.summary).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
-                    HStack(spacing: 4) { Text("by \(e.moderatorName) ·"); e.createdAt.relativeText }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                    Text(e.action.name).appHeadline()
+                    Text(e.summary).appSubheadSecondary()
+                    HStack(spacing: 4) { Text("by \(e.moderatorName) ·"); e.createdAt.relativeText }.appCaption()
                 }
-            }.listStyle(.plain)
+            }
         }
     }
 }
@@ -167,8 +167,8 @@ struct CircleJoinRequestsView: View {
                     ForEach(list) { r in
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             HStack { AvatarCircle(name: r.name, size: 44)
-                                VStack(alignment: .leading) { Text(r.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); r.createdAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) } }
-                            if !r.message.isEmpty { Text(r.message).font(AppTypography.body).foregroundStyle(AppColors.textSecondary) }
+                                VStack(alignment: .leading) { Text(r.name).appHeadline(); r.createdAt.relativeText.appCaption() } }
+                            if !r.message.isEmpty { Text(r.message).appBodySecondary() }
                             AdaptiveRow { Button("Decline") { Task { await viewModel.decide(r, approve: false) } }.buttonStyle(.appOutline)
                                 Button("Approve") { Task { await viewModel.decide(r, approve: true) } }.buttonStyle(.appPrimary).accessibilityIdentifier("request.approve.\(r.id)") }.disabled(viewModel.isSubmitting)
                         }.appCard()
@@ -191,16 +191,16 @@ struct CircleSettingsView: View {
             ScreenScaffold {
                 if let e = viewModel.error { ErrorBanner(error: e) }
                 ToggleRow(title: "Notifications", subtitle: "New posts and announcements from this Circle.", isOn: Binding(get: { viewModel.settings.notificationsEnabled }, set: { v in Task { await viewModel.setNotifications(v) } }), identifier: "circleSettings.notifications")
-                    .padding(AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                    .appGroupedCard(padding: AppSpacing.md)
                 if viewModel.isAdmin {
-                    Text("Admin settings").font(AppTypography.headline).foregroundStyle(AppColors.textPrimary)
+                    Text("Admin settings").appHeadline()
                     VStack(spacing: AppSpacing.sm) {
                         ToggleRow(title: "Private Circle", subtitle: "Only members can see content.", isOn: $viewModel.settings.isPrivate, identifier: "circleSettings.private")
                         Divider()
                         ToggleRow(title: "Approve new members", subtitle: "Admins review every join request.", isOn: $viewModel.settings.requiresApproval, identifier: "circleSettings.approval")
                         Divider()
                         Picker("Who can post", selection: $viewModel.settings.postingPolicy) { ForEach(PostingPolicy.allCases) { Text($0.name).tag($0) } }.accessibilityIdentifier("circleSettings.policy")
-                    }.padding(AppSpacing.md).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                    }.appGroupedCard(padding: AppSpacing.md)
                     LoadingButton(title: "Save changes", isLoading: viewModel.isSubmitting) { Task { saved = await viewModel.save() } }.disabled(!viewModel.isDirty).accessibilityIdentifier("circleSettings.save")
                     Button { router.push(.editCircle(id: viewModel.circleID)) } label: { Label("Edit Circle details", systemImage: "pencil") }.buttonStyle(.appOutline)
                 }
@@ -220,15 +220,12 @@ struct LeaveCircleView: View {
     let name: String
 
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 56)).foregroundStyle(AppColors.error).accessibilityHidden(true)
-            Text("Leave \(name)?").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.center)
-            Text("You'll lose access to its posts, members and activities. If it's private, you'll need to be invited or approved to rejoin.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
+        StatusScreen(icon: "rectangle.portrait.and.arrow.right", tint: AppColors.error, title: "Leave \(name)?",
+                     message: "You'll lose access to its posts, members and activities. If it's private, you'll need to be invited or approved to rejoin.", prominent: true, iconSize: 56) {
             if let e = viewModel.error { ErrorBanner(error: e) }
-            Spacer()
+        } actions: {
             LoadingButton(title: "Leave Circle", isLoading: viewModel.isSubmitting) { Task { if await viewModel.leave() { router.popToRoot() } } }.accessibilityIdentifier("leave.confirm")
-            Button("Stay") { router.path.removeLast() }.buttonStyle(.appOutline)
-        }.padding(AppSpacing.screenPadding).appScreenBackground().navigationTitle("Leave").navigationBarTitleDisplayMode(.inline)
+            Button("Stay") { router.pop() }.buttonStyle(.appOutline)
+        }.navigationTitle("Leave").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -7,7 +7,7 @@ private struct CardGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             if let title { Text(title).font(AppTypography.subheadline.weight(.semibold)).foregroundStyle(AppColors.textSecondary) }
             VStack(spacing: 0) { content }.padding(.horizontal, AppSpacing.md)
-                .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
+                .appGroupedCard()
         }
     }
 }
@@ -39,7 +39,7 @@ struct SettingsView: View {
             }
             Button { router.push(.logout) } label: { Label("Log out", systemImage: "rectangle.portrait.and.arrow.right") }.buttonStyle(.appOutline).accessibilityIdentifier("settings.logout")
             Button("Delete account", role: .destructive) { router.push(.deleteAccount) }.font(AppTypography.subheadline).frame(maxWidth: .infinity).frame(minHeight: 44).accessibilityIdentifier("settings.delete")
-            Text("CircleUp \(AppInfo.version) (\(AppInfo.build))").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary).frame(maxWidth: .infinity)
+            Text("CircleUp \(AppInfo.version) (\(AppInfo.build))").appCaption().frame(maxWidth: .infinity)
         }
         .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
     }
@@ -62,7 +62,7 @@ struct PrivacySettingsView: View {
                     ToggleRow(title: "Appear in people search", isOn: $viewModel.settings.appearInSearch, identifier: "privacy.search").padding(.vertical, AppSpacing.xs); Divider()
                     ToggleRow(title: "Share my approximate area with hosts", subtitle: "Never your exact location", isOn: $viewModel.settings.shareApproximateArea, identifier: "privacy.area").padding(.vertical, AppSpacing.xs)
                 }
-                Text("Public discovery only ever uses an approximate area. Exact addresses are shared only with people who have joined an activity.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("Public discovery only ever uses an approximate area. Exact addresses are shared only with people who have joined an activity.").appCaption()
             }
             .onChange(of: viewModel.settings) { _, _ in Task { await viewModel.commit() } }
         }
@@ -80,7 +80,7 @@ struct AppearanceView: View {
     var body: some View {
         @Bindable var store = container.appearance
         ScreenScaffold {
-            Text("Choose how CircleUp looks. \"System\" follows your iPhone's setting.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+            Text("Choose how CircleUp looks. \"System\" follows your iPhone's setting.").appSubheadSecondary()
             AdaptiveGrid(minimum: 160) {
                 ForEach(AppearanceMode.allCases) { m in
                     let on = store.mode == m
@@ -115,18 +115,18 @@ struct BlockedUsersView: View {
     @State var viewModel: BlockedUsersViewModel
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "nosign", emptyTitle: "No blocked users", emptyMessage: "People you block can't message you or see your profile.", retry: { Task { await viewModel.load() } }) { people in
-            List {
+            AppList {
                 if let e = viewModel.error { ErrorBanner(error: e).listRowBackground(Color.clear) }
                 ForEach(people) { p in
                     HStack(spacing: AppSpacing.sm) {
                         AvatarCircle(name: p.name, size: 44)
-                        VStack(alignment: .leading) { Text(p.name).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary); Text(p.city).font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                        VStack(alignment: .leading) { Text(p.name).appHeadline(); Text(p.city).appCaption() }
                         Spacer(minLength: AppSpacing.xs)
                         Button { Task { await viewModel.unblock(p) } } label: { if viewModel.unblocking.contains(p.id) { ProgressView() } else { Text("Unblock") } }
                             .buttonStyle(.bordered).tint(AppColors.primary).frame(minHeight: 44).accessibilityIdentifier("unblock.\(p.id)")
                     }.frame(minHeight: 56)
                 }
-            }.listStyle(.plain).scrollContentBackground(.hidden)
+            }
         }
         .readableWidth().appScreenBackground().navigationTitle("Blocked users").navigationBarTitleDisplayMode(.inline).task { await viewModel.load() }
     }
@@ -140,7 +140,7 @@ struct HelpView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack { Image(systemName: AppIcons.search); TextField("Search help", text: $viewModel.query).accessibilityIdentifier("help.search") }
-                    .padding(.horizontal, AppSpacing.md).frame(minHeight: AppSpacing.inputHeight).background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md)).overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(AppColors.border))
+                    .padding(.horizontal, AppSpacing.md).frame(minHeight: AppSpacing.inputHeight).appInputBox()
                 switch viewModel.state {
                 case .idle, .loading: ForEach(0..<4, id: \.self) { _ in SkeletonBlock(height: 56) }
                 case .failed(let e): ErrorBanner(error: e) { Task { await viewModel.load() } }
@@ -151,9 +151,9 @@ struct HelpView: View {
                         let open = viewModel.expanded.contains(f.id)
                         VStack(alignment: .leading, spacing: AppSpacing.xs) {
                             Button { withAnimation { viewModel.toggle(f.id) } } label: {
-                                HStack { Text(f.question).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary).multilineTextAlignment(.leading); Spacer(); Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(AppColors.textSecondary) }.frame(minHeight: 44)
+                                HStack { Text(f.question).appHeadline().multilineTextAlignment(.leading); Spacer(); Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(AppColors.textSecondary) }.frame(minHeight: 44)
                             }.accessibilityValue(open ? "Expanded" : "Collapsed")
-                            if open { Text(f.answer).font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                            if open { Text(f.answer).appSubheadSecondary() }
                         }.appCard()
                     }
                 }
@@ -170,14 +170,10 @@ struct ContactSupportView: View {
     var body: some View {
         Group {
             if viewModel.sent {
-                VStack(spacing: AppSpacing.lg) {
-                    Spacer()
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(AppColors.success).accessibilityHidden(true)
-                    Text("Message sent").font(AppTypography.largeTitle)
-                    Text("Thanks for reaching out. We'll reply to your account email.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-                    Spacer()
-                    Button("Done") { router.path.removeLast() }.buttonStyle(.appPrimary).accessibilityIdentifier("support.done")
-                }.padding(AppSpacing.screenPadding)
+                StatusScreen(icon: "checkmark.circle.fill", tint: AppColors.success, title: "Message sent",
+                             message: "Thanks for reaching out. We'll reply to your account email.", prominent: true, iconSize: 64) {
+                    Button("Done") { router.pop() }.buttonStyle(.appPrimary).accessibilityIdentifier("support.done")
+                }
             } else {
                 VStack(spacing: 0) {
                     ScreenScaffold {
@@ -193,7 +189,7 @@ struct ContactSupportView: View {
                             FieldErrorText(message: viewModel.topicError)
                         }
                         FormTextArea(title: "How can we help?", text: $viewModel.message, limit: SupportRules.maxMessage, error: viewModel.messageError, identifier: "support.message")
-                        Text("Don't include passwords or payment details.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        Text("Don't include passwords or payment details.").appCaption()
                     }
                     VStack { LoadingButton(title: "Send message", isLoading: viewModel.isSubmitting) { Task { await viewModel.send() } }.accessibilityIdentifier("support.send") }
                         .padding(AppSpacing.screenPadding).background(.bar)
@@ -211,8 +207,8 @@ struct AboutView: View {
         ScreenScaffold {
             VStack(spacing: AppSpacing.sm) {
                 BrandMark(size: 88)
-                Text("CircleUp").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-                Text("Version \(AppInfo.version) (\(AppInfo.build))").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text("CircleUp").appScreenTitle()
+                Text("Version \(AppInfo.version) (\(AppInfo.build))").appSubheadSecondary()
                 Text("Meet people through activities and Circles near you.").font(AppTypography.body).multilineTextAlignment(.center).foregroundStyle(AppColors.textPrimary)
             }.frame(maxWidth: .infinity)
             if container.configuration.termsURL != nil || container.configuration.privacyURL != nil {
@@ -223,7 +219,7 @@ struct AboutView: View {
                 }
             }
             #if DEBUG
-            Text("Environment: \(container.configuration.environment.rawValue) · \(container.configuration.hasBackend ? "backend configured" : "mock data")").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+            Text("Environment: \(container.configuration.environment.rawValue) · \(container.configuration.hasBackend ? "backend configured" : "mock data")").appCaption()
             #endif
         }
         .navigationTitle("About").navigationBarTitleDisplayMode(.inline)
@@ -244,10 +240,10 @@ struct SecurityView: View {
             CardGroup { SectionLink(title: "Change password", icon: "key") { router.push(.changePassword) } }
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 Text("Sign out everywhere").font(AppTypography.headline)
-                Text("Ends your session on every device, including this one. Use this if you lost a device or think someone else has access.").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text("Ends your session on every device, including this one. Use this if you lost a device or think someone else has access.").appSubheadSecondary()
                 Button { confirm = true } label: { Label("Sign out of all devices", systemImage: "iphone.slash") }.buttonStyle(.appOutline).disabled(viewModel.isSubmitting).accessibilityIdentifier("security.signoutAll")
             }.appCard()
-            Text("CircleUp stores your sign-in only in the iOS Keychain. We never ask for your password in chat or email.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+            Text("CircleUp stores your sign-in only in the iOS Keychain. We never ask for your password in chat or email.").appCaption()
         }
         .navigationTitle("Security").navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Sign out of all devices?", isPresented: $confirm, titleVisibility: .visible) {
@@ -267,10 +263,10 @@ struct ChangePasswordView: View {
                 AppTextField(title: "Current password", text: $viewModel.current, icon: "lock", isSecure: true, error: viewModel.currentError, contentType: .password, identifier: "password.current")
                 AppTextField(title: "New password", text: $viewModel.new, icon: "key", isSecure: true, error: viewModel.newError, contentType: .newPassword, identifier: "password.new")
                 AppTextField(title: "Confirm new password", text: $viewModel.confirm, icon: "key", isSecure: true, error: viewModel.confirmError, contentType: .newPassword, identifier: "password.confirm")
-                Text("At least 8 characters, with a letter and a number.").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text("At least 8 characters, with a letter and a number.").appCaption()
             }
             VStack {
-                if viewModel.changed { Button("Done") { router.path.removeLast() }.buttonStyle(.appPrimary) }
+                if viewModel.changed { Button("Done") { router.pop() }.buttonStyle(.appPrimary) }
                 else { LoadingButton(title: "Update password", isLoading: viewModel.isSubmitting) { Task { await viewModel.save() } }.accessibilityIdentifier("password.save") }
             }.padding(AppSpacing.screenPadding).background(.bar)
         }
@@ -284,19 +280,15 @@ struct LogoutView: View {
     @Environment(TabRouter.self) private var router
     @State private var isWorking = false
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            Spacer()
-            Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 56)).foregroundStyle(AppColors.primary).accessibilityHidden(true)
-            Text("Log out of CircleUp?").font(AppTypography.largeTitle).multilineTextAlignment(.center).foregroundStyle(AppColors.textPrimary)
-            Text("You'll need to sign in again. Drafts saved on this device will be removed.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-            Spacer()
+        StatusScreen(icon: "rectangle.portrait.and.arrow.right", title: "Log out of CircleUp?",
+                     message: "You'll need to sign in again. Drafts saved on this device will be removed.", prominent: true, iconSize: 56) {
             LoadingButton(title: "Log out", isLoading: isWorking, destructive: true) {
                 guard !isWorking else { return }
                 isWorking = true
                 Task { await container.session.signOut() }
             }.accessibilityIdentifier("logout.confirm")
-            Button("Cancel") { router.path.removeLast() }.buttonStyle(.appOutline).disabled(isWorking)
-        }.padding(AppSpacing.screenPadding).readableWidth().appScreenBackground().navigationTitle("Log out").navigationBarTitleDisplayMode(.inline)
+            Button("Cancel") { router.pop() }.buttonStyle(.appOutline).disabled(isWorking)
+        }.navigationTitle("Log out").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -309,7 +301,7 @@ struct DeleteAccountView: View {
                 Label("This can't be undone", systemImage: "exclamationmark.triangle.fill").font(AppTypography.headline).foregroundStyle(AppColors.error)
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Deleting your account permanently removes:").font(AppTypography.subheadline.weight(.semibold))
-                    ForEach(["Your profile, interests and photos", "Activities you host (participants are notified)", "Your messages and Circle posts", "Connections, follows and saved items"], id: \.self) { Label($0, systemImage: "minus.circle").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary) }
+                    ForEach(["Your profile, interests and photos", "Activities you host (participants are notified)", "Your messages and Circle posts", "Connections, follows and saved items"], id: \.self) { Label($0, systemImage: "minus.circle").appSubheadSecondary() }
                 }.appCard()
                 if let e = viewModel.error { ErrorBanner(error: e) }
                 AppTextField(title: "Password", text: $viewModel.password, icon: "lock", isSecure: true, contentType: .password, identifier: "delete.password")

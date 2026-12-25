@@ -12,7 +12,8 @@ struct CardModifier: ViewModifier {
 
 extension View {
     func appCard() -> some View { modifier(CardModifier()) }
+    /// Fills the screen, so short content (empty states, results) never leaves the system background showing.
     func appScreenBackground() -> some View {
-        background(AppColors.background.ignoresSafeArea())
+        frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColors.background.ignoresSafeArea())
     }
 }

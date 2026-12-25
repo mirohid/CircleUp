@@ -71,13 +71,13 @@ struct CirclePollView: View {
     var body: some View {
         LoadStateContent(state: viewModel.state, emptyIcon: "chart.bar", emptyTitle: "Poll unavailable", emptyMessage: "It may have been removed.", retry: { Task { await viewModel.load() } }) { post in
             ScreenScaffold {
-                Text(post.body).font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Text("by \(post.authorName)").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                Text(post.body).appSectionTitle()
+                Text("by \(post.authorName)").appCaption()
                 if let e = viewModel.error { ErrorBanner(error: e) }
                 if let poll = post.poll {
                     PollResultsView(poll: poll, onVote: status.isMember ? { id in Task { await viewModel.vote(id) } } : nil)
                     Text(status.isMember ? (poll.myVoteID == nil ? "Tap an option to vote. Tap your choice again to remove your vote." : "Tap another option to change your vote.") : "Join this Circle to vote.")
-                        .font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                        .appCaption()
                 } else { EmptyStateView(icon: "chart.bar", title: "Not a poll", message: "This post doesn't have a poll.") }
             }
         }
@@ -108,14 +108,14 @@ struct CommentsView: View {
                     HStack(alignment: .top, spacing: AppSpacing.sm) {
                         AvatarCircle(name: c.authorName, size: item.isReply ? 28 : 36)
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack { Text(c.authorName).font(AppTypography.subheadline.weight(.semibold)); c.createdAt.relativeText.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary) }
+                            HStack { Text(c.authorName).font(AppTypography.subheadline.weight(.semibold)); c.createdAt.relativeText.appCaption() }
                             Text(c.body).font(AppTypography.body).foregroundStyle(AppColors.textPrimary)
                             HStack(spacing: AppSpacing.md) {
                                 Button { Task { await viewModel.toggleLike(c) } } label: { Label("\(c.likeCount)", systemImage: c.likedByMe ? "heart.fill" : "heart").foregroundStyle(c.likedByMe ? AppColors.error : AppColors.textSecondary) }
                                     .disabled(!status.isMember).accessibilityLabel(c.likedByMe ? "Unlike" : "Like")
                                 if status.isMember { Button("Reply") { viewModel.replyTo = c; focused = true } }
                                 Menu { Button("Report", systemImage: "flag") { router.push(.reportContent(circleID: viewModel.circleID, target: .comment(c.id))) } } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 32) }.accessibilityLabel("More options")
-                            }.font(AppTypography.caption).foregroundStyle(AppColors.textSecondary)
+                            }.appCaption()
                             if c.isHidden { Label("Hidden by moderators", systemImage: "eye.slash").font(AppTypography.caption).foregroundStyle(AppColors.error) }
                         }
                     }.padding(.leading, item.isReply ? 44 : 0)
@@ -127,12 +127,12 @@ struct CommentsView: View {
     private var composer: some View {
         VStack(spacing: 4) {
             if let r = viewModel.replyTo {
-                HStack { Text("Replying to \(r.authorName)").font(AppTypography.caption).foregroundStyle(AppColors.textSecondary); Spacer()
+                HStack { Text("Replying to \(r.authorName)").appCaption(); Spacer()
                     Button { viewModel.replyTo = nil } label: { Image(systemName: "xmark.circle.fill").frame(minWidth: 44, minHeight: 28) }.accessibilityLabel("Cancel reply") }
             }
             HStack(alignment: .bottom) {
                 TextField("Add a comment", text: $viewModel.draft, axis: .vertical).lineLimit(1...4).focused($focused).padding(AppSpacing.sm)
-                    .background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.md)).overlay(RoundedRectangle(cornerRadius: AppRadius.md).stroke(AppColors.border))
+                    .appInputBox()
                     .accessibilityIdentifier("comment.field")
                 Button { Task { await viewModel.send() } } label: { Image(systemName: "arrow.up.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44) }
                     .disabled(!viewModel.canSend).accessibilityLabel("Send comment").accessibilityIdentifier("comment.send")
@@ -150,30 +150,10 @@ struct ReportContentView: View {
 
     var body: some View {
         if sent {
-            VStack(spacing: AppSpacing.lg) {
-                Spacer(); Image(systemName: AppIcons.check).font(.system(size: 72)).foregroundStyle(AppColors.success).accessibilityHidden(true)
-                Text("Thanks for letting us know").font(AppTypography.title).foregroundStyle(AppColors.textPrimary)
-                Text("Circle moderators will review this. Your report is confidential.").font(AppTypography.body).foregroundStyle(AppColors.textSecondary).multilineTextAlignment(.center)
-                Spacer(); Button("Done") { router.path.removeLast() }.buttonStyle(.appPrimary).accessibilityIdentifier("reportContent.done")
-            }.padding(AppSpacing.screenPadding).appScreenBackground().navigationBarBackButtonHidden()
+            ReportSentView(message: "Circle moderators will review this. Your report is confidential.", identifierPrefix: "reportContent") { router.pop() }
         } else {
-            ScreenScaffold {
-                Text("Report").font(AppTypography.largeTitle).foregroundStyle(AppColors.textPrimary)
-                Text("Why are you reporting this?").font(AppTypography.body).foregroundStyle(AppColors.textSecondary)
-                if let e = viewModel.error { ErrorBanner(error: e) }
-                VStack(spacing: 0) {
-                    ForEach(ReportReason.allCases) { r in
-                        Button { viewModel.reason = r } label: {
-                            HStack { Text(r.name).foregroundStyle(AppColors.textPrimary); Spacer(); Image(systemName: viewModel.reason == r ? "largecircle.fill.circle" : "circle").foregroundStyle(AppColors.primary) }
-                                .padding(AppSpacing.md).frame(minHeight: 48)
-                        }.accessibilityAddTraits(viewModel.reason == r ? .isSelected : []).accessibilityIdentifier("reportContent.\(r.rawValue)")
-                        if r != ReportReason.allCases.last { Divider() }
-                    }
-                }.background(AppColors.card, in: RoundedRectangle(cornerRadius: AppRadius.lg)).overlay(RoundedRectangle(cornerRadius: AppRadius.lg).stroke(AppColors.border))
-                FormTextArea(title: "Details (optional)", text: $viewModel.details, limit: 500, error: nil, identifier: "reportContent.details")
-                LoadingButton(title: "Submit report", isLoading: viewModel.isSubmitting) { Task { sent = await viewModel.send() } }
-                    .disabled(viewModel.reason == nil).accessibilityIdentifier("reportContent.submit")
-            }.navigationTitle("Report").navigationBarTitleDisplayMode(.inline)
+            ReportForm(title: "Report", prompt: "Why are you reporting this?", reason: $viewModel.reason, details: $viewModel.details, error: viewModel.error,
+                       isSubmitting: viewModel.isSubmitting, identifierPrefix: "reportContent") { Task { sent = await viewModel.send() } }
         }
     }
 }

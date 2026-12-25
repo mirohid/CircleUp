@@ -13,6 +13,7 @@ final class SessionManager {
     private(set) var phase: Phase = .launching
     /// Set when the server rejects our session so the auth flow can explain why.
     private(set) var sessionExpired = false
+    private var isExpiring = false
     /// Cleanup hook for per-user local data (drafts, caches). Runs on every sign out.
     var onSignedOut: (() async -> Void)?
 
@@ -45,7 +46,14 @@ final class SessionManager {
     }
 
     /// Called when any request reports an unrecoverable auth failure.
+    /// Several requests can fail at once; only the first one signs out.
     func sessionDidExpire() async {
+        switch phase {
+        case .signedIn, .onboarding: break
+        case .launching, .signedOut: return
+        }
+        guard !isExpiring else { return }
+        isExpiring = true; defer { isExpiring = false }
         await signOut()
         sessionExpired = true
     }

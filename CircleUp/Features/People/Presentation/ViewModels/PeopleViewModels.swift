@@ -104,7 +104,7 @@ final class ConnectionRequestsViewModel: FormViewModel {
     }
     func respond(_ r: ConnectionRequest, accept: Bool) async { busyID = r.id; defer { busyID = nil }; if await submit({ try await useCases.respond(requestID: r.id, accept: accept) }) != nil { await reload() } }
     func cancel(_ r: ConnectionRequest) async { busyID = r.id; defer { busyID = nil }; if await submit({ try await useCases.cancelRequest(id: r.id) }) != nil { await reload() } }
-    private func reload() async { state = .loading; await load() }
+    private func reload() async { await load() }
 }
 
 // MARK: PPL-006…009 People lists

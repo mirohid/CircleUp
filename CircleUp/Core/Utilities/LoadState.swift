@@ -10,5 +10,6 @@ enum LoadState<Value: Sendable>: Sendable {
 
     var value: Value? { if case .loaded(let v) = self { v } else { nil } }
     var isLoading: Bool { if case .loading = self { true } else { false } }
+    var isEmpty: Bool { if case .empty = self { true } else { false } }
     var error: AppError? { if case .failed(let e) = self { e } else { nil } }
 }

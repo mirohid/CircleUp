@@ -28,11 +28,13 @@ final class OnboardingViewModel: FormViewModel {
 
     var nameError: String? { showErrors ? Validators.name(displayName) : nil }
     var usernameError: String? {
-        guard showErrors else { return nil }
-        let ok = (3...20).contains(username.count) && username.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
-        return ok ? nil : String(localized: "Use 3–20 letters, numbers or underscores.")
+        showErrors ? ProfileRules.usernameError(ProfileRules.normalizedUsername(username)) : nil
     }
+    var bioError: String? { ProfileRules.bioError(bio) }
     var canContinueInterests: Bool { selected.count >= SaveInterestsUseCase.minimum }
+
+    /// The photo picker couldn't hand over the image (iCloud download failed, unsupported file…).
+    func avatarLoadFailed() { error = .upload(.unsupportedFormat) }
 
     func setAvatar(_ data: Data?) {
         guard let data else { avatarData = nil; return }
@@ -42,7 +44,7 @@ final class OnboardingViewModel: FormViewModel {
 
     func submitProfile() async -> Bool {
         showErrors = true
-        guard nameError == nil, usernameError == nil else { return false }
+        guard nameError == nil, usernameError == nil, bioError == nil else { return false }
         let p = ProfileSetup(displayName: displayName, username: username, bio: bio, avatarData: avatarData)
         return await submit { try await saveProfile(p); return true } ?? false
     }

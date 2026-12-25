@@ -22,10 +22,10 @@ struct ActivityCardView: View {
                 .accessibilityLabel(model.isSaved ? "Remove from saved" : "Save activity")
             }
             VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                Text(model.title).font(AppTypography.headline).foregroundStyle(AppColors.textPrimary).lineLimit(2)
-                Label(model.dateText, systemImage: "calendar").font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary)
+                Text(model.title).appHeadline().lineLimit(2)
+                Label(model.dateText, systemImage: "calendar").appSubheadSecondary()
                 Label([model.locationText, model.distanceText].compactMap { $0 }.joined(separator: " · "), systemImage: AppIcons.location)
-                    .font(AppTypography.subheadline).foregroundStyle(AppColors.textSecondary).lineLimit(1)
+                    .appSubheadSecondary().lineLimit(1)
                 HStack {
                     Text(model.spotsText).foregroundStyle(model.isFull ? AppColors.warning : AppColors.success)
                     Spacer()
